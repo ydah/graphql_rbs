@@ -1,0 +1,32 @@
+interface Node {
+  id: ID!
+}
+
+interface Named {
+  name: String
+}
+
+type User implements Node & Named {
+  id: ID!
+  name: String!
+  login: String!
+  bestFriend: User
+}
+
+type Org implements Node & Named {
+  id: ID!
+  name: String
+  members: [User!]!
+}
+
+type Repo implements Node {
+  id: ID!
+  title: String!
+  owner: Named!
+}
+
+type Query {
+  node(id: ID!): Node
+  nodes(ids: [ID!]!): [Node]!
+  viewer: User!
+}

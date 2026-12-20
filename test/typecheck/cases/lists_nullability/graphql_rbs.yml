@@ -1,0 +1,12 @@
+schema: schema.graphql
+documents:
+  - operations/*.graphql
+namespace: Shop::Client
+output:
+  ruby: expected/ruby
+  rbs: expected/rbs
+enum_unknown: raise
+scalars:
+  Date: { coder: "GraphqlRbs::Scalars::ISO8601Date", type: "Date" }
+  Decimal: { coder: "GraphqlRbs::Scalars::BigDecimal", type: "BigDecimal" }
+  JSON: { coder: "GraphqlRbs::Scalars::Passthrough", type: "untyped" }

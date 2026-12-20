@@ -1,0 +1,24 @@
+fragment UserBasics on User {
+  id
+  login
+}
+
+fragment UserLink on User {
+  ...UserBasics
+  bestFriend {
+    id
+  }
+}
+
+fragment UserSummary on User {
+  ...UserLink
+  name
+  bestFriend {
+    ...UserBasics
+    name
+  }
+}
+
+fragment NamedThing on Named {
+  name
+}

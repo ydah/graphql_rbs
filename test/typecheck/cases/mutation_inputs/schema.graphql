@@ -1,0 +1,41 @@
+scalar DateTime
+
+enum Priority {
+  LOW
+  HIGH
+}
+
+input MetaInput {
+  source: String!
+}
+
+input TaskInput {
+  title: String!
+  note: String
+  due: DateTime
+  tags: [String!]
+  priority: Priority = LOW
+  meta: MetaInput
+  subtasks: [TaskInput!]
+}
+
+type Task {
+  id: ID!
+  title: String!
+  note: String
+  due: DateTime
+  priority: Priority!
+}
+
+type CreateTaskPayload {
+  task: Task
+  errors: [String!]!
+}
+
+type Mutation {
+  createTask(input: TaskInput!, dryRun: Boolean): CreateTaskPayload
+}
+
+type Query {
+  task(id: ID!): Task
+}

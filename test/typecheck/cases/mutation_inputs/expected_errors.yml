@@ -1,0 +1,18 @@
+- line: 4
+  steep: "Cannot pass a value of type `nil` as an argument of type `::String`"
+  sorbet: "Expected `String` but found `NilClass` for argument `title`"
+- line: 5
+  steep: "Cannot pass a value of type `::String` as an argument of type `(::Todo::Types::Priority | ::GraphqlRbs::Null | nil)`"
+  sorbet: "Expected `T.nilable(T.any(Todo::Types::Priority, GraphqlRbs::Null))` but found `String(\"HIGH\")`"
+- line: 6
+  steep: "Cannot pass a value of type `::String` as an argument of type `(::Time | ::GraphqlRbs::Null | nil)`"
+  sorbet: "Expected `T.nilable(T.any(Time, GraphqlRbs::Null))` but found `String(\"2026-01-01\")`"
+- line: 7
+  steep: "Cannot pass a value of type `::Array[::GraphqlRbs::Null]` as an argument of type `(::Array[::String] | ::GraphqlRbs::Null | nil)`"
+  sorbet: "Expected `T.nilable(T.any(T::Array[String], GraphqlRbs::Null))` but found `[GraphqlRbs::Null]`"
+- line: 8
+  steep: "Cannot pass a value of type `::Hash[::String, ::String]` as an argument of type `::Todo::Types::TaskInput`"
+  sorbet: "Expected `Todo::Types::TaskInput` but found `{String(\"title\") => String(\"x\")}`"
+- line: 9
+  steep: "(::Todo::CreateTask::CreateTask | nil)` does not have method `task`"
+  sorbet: "Method `task` does not exist on `NilClass` component of `T.nilable(Todo::CreateTask::CreateTask)`"

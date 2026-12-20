@@ -1,0 +1,9 @@
+schema: schema.graphql
+documents:
+  - operations/*.graphql
+namespace: Todo
+output:
+  ruby: expected/ruby
+  rbs: expected/rbs
+scalars:
+  DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }

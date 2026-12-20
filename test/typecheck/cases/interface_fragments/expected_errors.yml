@@ -1,0 +1,18 @@
+- line: 5
+  steep: "| nil)` does not have method `id`"
+  sorbet: "Method `id` does not exist on `NilClass` component"
+- line: 7
+  steep: "`::GitHubClient::NodeQuery::Node::Other` does not have method `handle`"
+  sorbet: "Method `handle` does not exist on `GitHubClient::NodeQuery::Node::Other`"
+- line: 8
+  steep: "`::GitHubClient::NodeQuery::Node::User` does not have method `members`"
+  sorbet: "Method `members` does not exist on `GitHubClient::NodeQuery::Node::User`"
+- line: 9
+  steep: "(::GitHubClient::NodeQuery::Me::BestFriend | nil)` does not have method `name`"
+  sorbet: "Method `name` does not exist on `NilClass` component of `T.nilable(GitHubClient::NodeQuery::Me::BestFriend)`"
+- line: 10
+  steep: "`::GitHubClient::NodeQuery::Me::BestFriend` does not have method `title`"
+  sorbet: "Method `title` does not exist on `GitHubClient::NodeQuery::Me::BestFriend`"
+- line: 11
+  steep: "More keyword arguments are required: ids"
+  sorbet: "Missing required keyword argument `ids`"

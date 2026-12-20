@@ -1,0 +1,30 @@
+query ItemQuery($id: ID!, $withMeta: Boolean!, $skipTags: Boolean = false, $status: Status, $first: Int = 10, $class: String) {
+  data: item(id: $id) {
+    id
+    class
+    hash
+    end
+    then
+    tags @skip(if: $skipTags)
+    matrix
+    grid
+    statuses
+    dates
+    price
+    meta @include(if: $withMeta)
+    ratio
+    time {
+      hours
+    }
+    related {
+      id
+    }
+    ... @include(if: $withMeta) {
+      status: statuses
+    }
+  }
+  items(first: $first, status: $status, class: $class) {
+    id
+    ratio
+  }
+}

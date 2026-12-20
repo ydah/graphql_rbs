@@ -1,0 +1,4 @@
+class Profile
+  def self.describe: (GitHubClient::Fragments::UserSummary user) -> String
+  def self.name_of: (GitHubClient::Fragments::NamedThing named) -> String
+end

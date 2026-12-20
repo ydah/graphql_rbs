@@ -1,0 +1,30 @@
+query NodeQuery($id: ID!, $ids: [ID!]!) {
+  node(id: $id) {
+    id
+    ... on User {
+      ...UserSummary
+      handle: login
+    }
+    ... on Org {
+      orgName: name
+      members {
+        ...UserBasics
+      }
+    }
+  }
+  nodes(ids: $ids) {
+    id
+    ... on Repo {
+      title
+      owner {
+        ...NamedThing
+      }
+    }
+  }
+  me: viewer {
+    ...UserSummary
+    bestFriend {
+      login
+    }
+  }
+}

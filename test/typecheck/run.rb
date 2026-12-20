@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # For each case under cases/: the generator must reproduce expected/, Steep and Sorbet must accept the generated code
-# and good.rb, bad.rb must report exactly expected_errors.yml, and good.rb must run. The runtime is type-checked too.
+# and good.rb, bad.rb must report exactly expected_errors.yml (an entry may name one checker only, as Sorbet reports
+# some mistakes once per union component), and good.rb must run. The runtime is type-checked too.
 # good.rb and the generated files must be clean; bad.rb must report exactly expected_errors.yml.
 require "open3"
 require "yaml"
@@ -79,7 +80,7 @@ module Typecheck
   def compare(checker, actual, expected)
     stray = actual.reject { |d| d.file == "bad.rb" }.map { |d| "#{checker} #{d.file}:#{d.line}: #{d.message}" }
     remaining = actual.select { |d| d.file == "bad.rb" }
-    missing = expected.filter_map do |e|
+    missing = expected.select { |e| e.key?(checker) }.filter_map do |e|
       hit = remaining.index { |d| d.line == e.fetch("line") && d.message.include?(e.fetch(checker)) }
       next "#{checker} missing bad.rb:#{e["line"]}: #{e[checker]}" unless hit
 

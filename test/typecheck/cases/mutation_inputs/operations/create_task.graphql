@@ -1,0 +1,12 @@
+mutation CreateTask($input: TaskInput!, $dryRun: Boolean) {
+  createTask(input: $input, dryRun: $dryRun) {
+    task {
+      id
+      title
+      note
+      due
+      priority
+    }
+    errors
+  }
+}

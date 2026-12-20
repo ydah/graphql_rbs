@@ -1,0 +1,22 @@
+- line: 5
+  steep: "(::Array[::String] | nil)` does not have method `size`"
+  sorbet: "Method `size` does not exist on `NilClass` component of `T.nilable(T::Array[String])`"
+- line: 6
+  steep: "(::Array[::Integer] | nil)` does not have method `first`"
+  sorbet: "Method `first` does not exist on `NilClass` component of `T.nilable(T::Array[Integer])`"
+- line: 7
+  steep: "`::Date` does not have method `upcase`"
+  sorbet: "Method `upcase` does not exist on `Date` component"
+- line: 7
+  sorbet: "Method `upcase` does not exist on `NilClass` component of `T.nilable(Date)`"
+- line: 8
+  steep: "(::String | nil)` does not have method `+`"
+  sorbet: "Method `+` does not exist on `NilClass` component of `T.nilable(String)`"
+- line: 8
+  sorbet: "Expected `String` but found `Integer(1)`"
+- line: 9
+  steep: "Cannot pass a value of type `::String` as an argument of type `(::Shop::Client::Types::Status | ::GraphqlRbs::Null | nil)`"
+  sorbet: "Expected `T.nilable(T.any(Shop::Client::Types::Status, GraphqlRbs::Null))` but found `String(\"OPEN\")`"
+- line: 10
+  steep: "Cannot pass a value of type `nil` as an argument of type `bool`"
+  sorbet: "Expected `T::Boolean` but found `NilClass` for argument `with_meta`"

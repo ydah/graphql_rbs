@@ -1,0 +1,35 @@
+scalar Date
+scalar Decimal
+scalar JSON
+
+enum Status {
+  OPEN
+  CLOSED
+}
+
+type Time {
+  hours: Int!
+}
+
+type Item {
+  id: ID!
+  class: String!
+  hash: String
+  end: Int
+  then: Boolean
+  tags: [String!]!
+  matrix: [[Int!]]!
+  grid: [[Float]]
+  statuses: [Status!]
+  dates: [Date!]!
+  price: Decimal
+  meta: JSON
+  ratio: Float!
+  time: Time
+  related: [[Item]!]
+}
+
+type Query {
+  item(id: ID!): Item!
+  items(first: Int = 10, status: Status, class: String): [Item!]
+}

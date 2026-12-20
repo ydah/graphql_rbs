@@ -14,12 +14,11 @@ Gem::Specification.new do |spec|
   spec.homepage = "https://github.com/ydah/graphql_rbs"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
-  spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/master/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/graphql_rbs.rb", "lib/graphql_rbs/**/*.rb", "sig/**/*.rbs", "rbi/**/*.rbi",
+  spec.files = Dir["lib/graphql_rbs.rb", "lib/graphql_rbs/**/*.rb", "sig/**/*.rbs", "sig/manifest.yaml", "rbi/**/*.rbi",
                    "LICENSE.txt", "README.md", "CHANGELOG.md"]
                .reject { |f| f.start_with?("lib/graphql_rbs/codegen") }
   spec.require_paths = ["lib"]

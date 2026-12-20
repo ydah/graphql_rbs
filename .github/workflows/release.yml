@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Check that the tag matches the version
+        run: test "v$(ruby -Ilib -rgraphql_rbs/version -e 'print GraphqlRbs::VERSION')" = "$GITHUB_REF_NAME"
+      - name: Test
+        run: |
+          bundle exec rake
+          bundle exec rake typecheck
+      - name: Build both gems
+        run: |
+          gem build graphql_rbs.gemspec
+          gem build graphql_rbs-codegen.gemspec
+      - name: Configure RubyGems credentials (Trusted Publishing)
+        uses: rubygems/configure-rubygems-credentials@main
+      # The codegen gem depends on the exact runtime version, so the runtime must be on RubyGems first.
+      - name: Push graphql_rbs, then graphql_rbs-codegen
+        run: |
+          gem push "graphql_rbs-${GITHUB_REF_NAME#v}.gem"
+          gem push "graphql_rbs-codegen-${GITHUB_REF_NAME#v}.gem"

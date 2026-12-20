@@ -1,39 +1,188 @@
-# GraphqlRbs
+# graphql_rbs
 
-TODO: Delete this and the text below, and describe your gem
+graphql_rbs generates a typed Ruby GraphQL client from your `.graphql` operations. The generated code type-checks with both Steep and Sorbet:
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/graphql_rbs`. To experiment with that code, run `bin/console` for an interactive prompt.
+- Ruby classes carry Sorbet's RBS comments (`#: String`).
+- Matching `.rbs` files describe the same classes for Steep.
+
+Both come from one intermediate representation, so they cannot drift apart.
+
+The project ships two gems:
+
+| Gem | Purpose | Dependencies |
+|---|---|---|
+| `graphql_rbs` | Runtime the generated code calls: base classes, `Net::HTTP` client, scalar coders | Ruby standard library only |
+| `graphql_rbs-codegen` | The `graphql-rbs` command that validates operations and writes the code | `graphql`, `rbs`, and the same version of `graphql_rbs` |
+
+Production only needs `graphql_rbs`.
 
 ## Installation
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
-
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
-```
-
-If bundler is not being used to manage dependencies, install the gem by executing:
-
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+# Gemfile
+gem "graphql_rbs"
+gem "graphql_rbs-codegen", group: :development
 ```
 
 ## Usage
 
-TODO: Write usage instructions here
+### 1. Write a config file
+
+```yaml
+# graphql_rbs.yml
+schema: schema/github.graphql        # SDL, or an introspection result ending in .json
+documents:
+  - app/graphql/github/**/*.graphql
+namespace: GitHubClient              # required
+output:
+  ruby: lib/generated/github_client
+  rbs: sig/generated/github_client
+sorbet_sigil: "true"                 # the `# typed:` sigil of generated Ruby files
+enum_unknown: value                  # value (default) or raise
+scalars:
+  DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
+  URI: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }
+```
+
+Every custom scalar that an operation uses needs a coder. The generator stops on a scalar without one instead of typing it as `untyped`.
+
+The runtime includes these coders. Each one loads the library it needs on first use.
+
+| Coder | Ruby type |
+|---|---|
+| `GraphqlRbs::Scalars::ISO8601Time` | `Time` |
+| `GraphqlRbs::Scalars::ISO8601Date` | `Date` |
+| `GraphqlRbs::Scalars::BigDecimal` | `BigDecimal` (add `bigdecimal` to your Gemfile on Ruby 3.4 and later) |
+| `GraphqlRbs::Scalars::Passthrough` | the JSON value as is |
+
+A coder of your own is any class with `self.decode(json_value)` and `self.encode(value)`.
+
+### 2. Generate, and check in CI
+
+```sh
+bundle exec graphql-rbs generate        # writes the files
+bundle exec graphql-rbs check           # exits 1 and prints a diff when files are out of date
+bundle exec graphql-rbs schema fetch https://api.github.com/graphql -o schema/github.json \
+  -H "Authorization: bearer $GITHUB_TOKEN"
+```
+
+`generate` validates every operation against the schema and reports errors as `file:line:column: message`. The output is deterministic: the same inputs always produce the same bytes.
+
+### 3. Call the generated code
+
+Load the generated code through its `index.rb`:
+
+```ruby
+require_relative "lib/generated/github_client/index"
+```
+
+Then call an operation:
+
+```graphql
+query ActorQuery($id: ID!) {
+  actor(id: $id) {
+    ... on User { ...UserFields role joinedAt }
+    ... on Bot { id name owner { ...UserFields } }
+  }
+}
+fragment UserFields on User { id name }
+```
+
+```ruby
+client = GraphqlRbs::HTTP.new("https://example.com/graphql",
+                              headers: -> { { "Authorization" => "Bearer #{token}" } })
+
+result = GitHubClient::ActorQuery.execute(client, id: "1")
+case (actor = result.data!.actor)
+when GitHubClient::ActorQuery::Actor::User then actor.role == GitHubClient::Types::Role::ADMIN
+when GitHubClient::ActorQuery::Actor::Bot then actor.owner&.name
+when nil then :not_found
+end
+```
+
+The generated code follows these rules:
+
+- Each operation becomes a class with `execute`. Its variables become keyword arguments.
+- `result.data` may be nil, and `result.errors` holds the GraphQL errors. `data!` raises `GraphqlRbs::ResponseError` when there are errors or no data.
+- A union or interface selection becomes one class per concrete type you selected fields on, plus `Other` for any remaining types.
+- Enums are classes with constants. A value added on the server after generation decodes to an instance with `unknown?` true, unless you set `enum_unknown: raise`.
+- A named fragment becomes a module under `<namespace>::Fragments`, so methods can accept any object that selected it:
+
+  ```ruby
+  #: (GitHubClient::Fragments::UserFields user) -> String
+  def display_name(user) = "#{user.name} (#{user.id})"
+  ```
+
+- Results are frozen value objects with `==`, `to_h`, and pattern matching. `<Operation>::Data.from_h(hash)` builds one from a hash, which is useful in tests. A missing non-null field raises `GraphqlRbs::DecodeError` with its path, such as `actor.owner.name`.
+- A nullable variable or input field accepts nil to omit it, or `GraphqlRbs::NULL` to send an explicit `null`.
+- A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this.
+
+`GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. When you need retries or another transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
+
+## Type checking
+
+### Sorbet
+
+Sorbet reads the generated RBS comments only with these two options. Without them, every generated type is `T.untyped`.
+
+```
+# sorbet/config
+--parser=prism
+--enable-experimental-rbs-comments
+```
+
+Sorbet's RBS comment support is experimental. Pin the `sorbet-static` version. The runtime ships its types for Sorbet in `rbi/graphql_rbs.rbi`.
+
+### Steep
+
+Add the generated signatures to your Steepfile:
+
+```ruby
+target :app do
+  signature "sig"            # includes sig/generated/github_client
+  check "app", "lib"
+  library "time", "date", "bigdecimal", "uri"
+end
+```
+
+The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the standard libraries they need.
+
+## Supported versions
+
+| Component | Versions tested |
+|---|---|
+| Ruby | 3.3, 3.4, 4.0 |
+| graphql (generator only) | 2.6.16 (gemspec allows `>= 2.5, < 3`) |
+| rbs (generator only) | 4.3.0 (gemspec allows `~> 4.0`) |
+| Steep | 2.2.0 |
+| sorbet-static | 0.6.13798. CI pins this version, and a weekly job also runs the latest version |
+
+## Limitations in v0.1
+
+- Queries and mutations only. Subscriptions, `@defer`, `@stream`, and file uploads are not supported.
+- Every operation must have a name.
+- Sorbet types come from RBS comments only. Generating RBI files is planned for v0.2.
+- Generated files are loaded through `index.rb`. Zeitwerk naming, a Railtie, and a stub client are planned for v0.2.
+- A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+```sh
+bin/setup
+bundle exec rake               # specs and RuboCop
+bundle exec rake typecheck     # regenerates every case under test/typecheck/cases and runs Steep, Sorbet and good.rb
+bundle exec rake real_schema   # downloads GitHub's public schema and checks test/real_schema
+```
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+Each typecheck case contains:
 
-## Contributing
+- a schema and operations;
+- the expected generated files;
+- `good.rb`, which must type-check cleanly and run;
+- `bad.rb`, whose errors must match `expected_errors.yml` line by line.
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/graphql_rbs.
+The design document is in `docs/design.md`.
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+MIT. See [LICENSE.txt](LICENSE.txt).

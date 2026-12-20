@@ -5,7 +5,7 @@ require_relative "lib/graphql_rbs/version"
 Gem::Specification.new do |spec|
   spec.name = "graphql_rbs-codegen"
   spec.version = GraphqlRbs::VERSION
-  spec.authors = ["ydah"]
+  spec.authors = ["Yudai Takada"]
   spec.email = ["t.yudai92@gmail.com"]
 
   spec.summary = "Generate Steep- and Sorbet-checkable Ruby GraphQL clients from .graphql operations"

@@ -2,3 +2,5 @@
 # frozen_string_literal: true
 
 require "graphql_rbs/codegen"
+
+exit GraphqlRbs::Codegen::CLI.new.run(ARGV)

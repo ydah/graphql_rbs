@@ -1,0 +1,336 @@
+# frozen_string_literal: true
+
+module GraphqlRbs
+  module Codegen
+    # The intermediate representation both emitters read. Every node is immutable data.
+    module IR
+      # kind: :builtin, :float, :enum, :scalar (const is the coder), :object, :union, :module, :input
+      Named = Data.define(:kind, :const, :rbs)
+      List = Data.define(:of)
+      Nullable = Data.define(:of)
+
+      # override: an included fragment module declares the same reader (abstract), so this one implements it.
+      Field = Data.define(:key, :name, :type, :override)
+      Klass = Data.define(:const, :fields, :includes, :children)
+      # variants: [[typename, Klass]]; fallback: the class for possible types with nothing type-specific selected.
+      Union = Data.define(:const, :variants, :fallback)
+      FragmentModule = Data.define(:const, :fields, :includes, :children)
+      Enum = Data.define(:const, :values)
+      Argument = Data.define(:key, :name, :type, :optional)
+      InputObject = Data.define(:const, :fields)
+      Operation = Data.define(:const, :file, :source, :document, :variables, :data, :children)
+      Program = Data.define(:types, :fragments, :operations)
+
+      def self.rbs(type)
+        case type
+        when Nullable then rbs(type.of) == "untyped" ? "untyped" : "#{rbs(type.of)}?"
+        when List then "Array[#{rbs(type.of)}]"
+        else type.rbs
+        end
+      end
+
+      # nil omits a variable or input field; GraphqlRbs::NULL sends an explicit null where the schema allows one.
+      def self.input_rbs(argument)
+        type = argument.type
+        return "#{rbs(type)}#{"?" if argument.optional}" unless type.is_a?(Nullable)
+
+        "(#{rbs(type.of)} | GraphqlRbs::Null)?"
+      end
+
+      def self.build(schema, document, transformed, config, naming)
+        Builder.new(schema, document, config, naming).program(transformed)
+      end
+
+      # A selection seen while merging a selection set. ctx is the fragment module that declares the field (nil when
+      # no module does); parent is the type the field was selected on.
+      Ctx = Data.define(:const, :type)
+      Contribution = Data.define(:node, :ctx, :conditional, :parent)
+      Merged = Data.define(:fields, :includes)
+
+      class Builder
+        Nodes = GraphQL::Language::Nodes
+        BUILTIN = { "String" => "String", "ID" => "String", "Int" => "Integer", "Boolean" => "bool" }.freeze
+
+        def initialize(schema, document, config, naming)
+          @schema = schema
+          @config = config
+          @naming = naming
+          @fragments = document.definitions.grep(Nodes::FragmentDefinition).to_h { |f| [f.name, f] }
+          @operations = document.definitions.grep(Nodes::OperationDefinition)
+          @types = {}
+          @possible = {}
+        end
+
+        def program(transformed)
+          printed = transformed.definitions.to_h { |d| [d.name, d] }
+          operations = @operations.map { |op| operation(op, printed) }.sort_by(&:file)
+          check_operation_names(operations)
+          fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
+          Program.new(types: @types.values.sort_by(&:const), fragments: dependency_order(fragments), operations:)
+        ensure
+          @naming.warnings.uniq!
+        end
+
+        private
+
+        def namespace = @config.namespace
+
+        def fragment_const(name) = "#{namespace}::Fragments::#{@naming.type_name(name)}"
+
+        def operation(op, printed)
+          const = "#{namespace}::#{@naming.type_name(op.name)}"
+          root = @schema.root_type_for_operation(op.operation_type)
+          data = klass("#{const}::Data", const, root, merge([[op.selections, nil, false, root]], applies_to(root)))
+          used = used_fragments(op.selections).sort
+          text = Nodes::Document.new(definitions: [printed.fetch(op.name), *used.map { |n| printed.fetch(n) }])
+          Operation.new(const:, file: @naming.snake(op.name), source: op.filename, document: text.to_query_string,
+                        variables: variables(op, const), data: data.with(children: []), children: data.children)
+        end
+
+        def check_operation_names(operations)
+          clash = operations.map(&:file).tally.find { |_, n| n > 1 }&.first ||
+                  operations.map(&:file).find { |f| %w[types fragments index].include?(f) }
+          raise Error, "operation names must map to distinct file names; #{clash}.rb is ambiguous" if clash
+        end
+
+        def used_fragments(selections, found = [])
+          selections.each do |node|
+            if node.is_a?(Nodes::FragmentSpread)
+              next if found.include?(node.name)
+
+              found << node.name
+              used_fragments(@fragments.fetch(node.name).selections, found)
+            elsif node.respond_to?(:selections)
+              used_fragments(node.selections, found)
+            end
+          end
+          found
+        end
+
+        def variables(op, const)
+          args = op.variables.map do |v|
+            type = input_type(v.type)
+            Argument.new(key: v.name, name: @naming.variable_name(v.name, "#{const}.execute"), type:,
+                         optional: type.is_a?(Nullable) || !v.default_value.nil?)
+          end
+          @naming.unique!(args.map(&:name), "#{const}.execute")
+          args
+        end
+
+        def fragment(definition)
+          const = fragment_const(definition.name)
+          type = @schema.get_type(definition.type.name)
+          fragment_module(const, type, merge([[definition.selections, Ctx.new(const, type), false, type]],
+                                             covering(type)))
+        end
+
+        # Merges the selections (with their fragments) that apply, per `applies`, into one field list per response key.
+        def merge(groups, applies)
+          fields = {}
+          includes = groups.filter_map { |_, ctx, _, _| ctx&.const }.uniq
+          groups.each { |selections, ctx, cond, parent| walk(selections, applies, ctx, cond, parent, fields, includes) }
+          Merged.new(fields:, includes:)
+        end
+
+        # rubocop:disable-next Metrics/ParameterLists, Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+        def walk(selections, applies, ctx, cond, parent, fields, includes)
+          selections.each do |node|
+            conditional = cond || node.directives.any? { |d| %w[include skip].include?(d.name) }
+            case node
+            when Nodes::Field
+              (fields[node.alias || node.name] ||= []) << Contribution.new(node, ctx, conditional, parent)
+            when Nodes::InlineFragment
+              type = node.type ? @schema.get_type(node.type.name) : parent
+              next unless applies.call(type)
+
+              inner = ctx && covers?(type, ctx.type) ? ctx : nil
+              walk(node.selections, applies, inner, conditional, type, fields, includes)
+            when Nodes::FragmentSpread
+              definition = @fragments.fetch(node.name)
+              type = @schema.get_type(definition.type.name)
+              next unless applies.call(type)
+
+              # A conditional spread may be absent, so the class cannot promise the fragment's interface.
+              inner = conditional ? nil : Ctx.new(fragment_const(node.name), type)
+              includes << inner.const if inner && !includes.include?(inner.const)
+              walk(definition.selections, applies, inner, conditional, type, fields, includes)
+            end
+          end
+        end
+
+        def klass(const, scope, type, merged)
+          children = []
+          fields = merged.fields.map do |key, contributions|
+            field = field(key, contributions, type, scope, "#{const}##{key}") { |node| children << node }
+            field.with(override: contributions.any?(&:ctx))
+          end
+          @naming.unique!(fields.map(&:name), const)
+          Klass.new(const:, fields:, includes: merged.includes, children:)
+        end
+
+        def fragment_module(const, type, merged)
+          children = []
+          own = merged.fields.select { |_, cs| cs.any? { |c| c.ctx&.const == const } }
+          fields = own.map do |key, contributions|
+            field = field(key, contributions, type, const, "#{const}##{key}", module_children: true) do |n|
+              children << n
+            end
+            # Re-declaring a reader an included fragment declares narrows its type; Steep cannot type `super` there.
+            field.with(override: contributions.any? { |c| c.ctx && c.ctx.const != const })
+          end
+          @naming.unique!(fields.map(&:name), const)
+          FragmentModule.new(const:, fields:, includes: merged.includes - [const], children:)
+        end
+
+        def field(key, contributions, owner, scope, where, module_children: false) # rubocop:disable Metrics/ParameterLists
+          # The owner's own definition can be narrower than the interface's the field was selected through.
+          name = contributions.first.node.name
+          definition = @schema.get_field(owner, name) || @schema.get_field(contributions.first.parent, name)
+          unwrapped = definition.type.unwrap
+          leaf = if unwrapped.kind.composite?
+                   child = composite("#{scope}::#{@naming.class_name(key, where)}", unwrapped, key, contributions,
+                                     module_children)
+                   yield child
+                   composite_leaf(child)
+                 else
+                   scalar_leaf(unwrapped)
+                 end
+          type = wrap(definition.type) { leaf }
+          type = Nullable.new(type) if contributions.all?(&:conditional) && !type.is_a?(Nullable)
+          Field.new(key:, name: @naming.method_name(key, where), type:, override: false)
+        end
+
+        def composite(const, type, key, contributions, module_children)
+          groups = contributions.map do |c|
+            child_ctx = c.ctx && Ctx.new("#{c.ctx.const}::#{@naming.class_name(key, const)}", type)
+            [c.node.selections, child_ctx, false, type]
+          end
+          return fragment_module(const, type, merge(groups, covering(type))) if module_children
+          return klass(const, const, type, merge(groups, applies_to(type))) unless type.kind.abstract?
+
+          union(const, type, groups)
+        end
+
+        def union(const, type, groups)
+          common = merge(groups, covering(type))
+          specific, generic = possible(type).map { |t| [t, merge(groups, applies_to(t))] }
+                                            .partition { |_, merged| signature(merged) != signature(common) }
+          return klass(const, const, type, common) if specific.empty?
+
+          variants = specific.map do |t, merged|
+            name = @naming.class_name(t.graphql_name, const, ["Other"])
+            [t.graphql_name, klass("#{const}::#{name}", "#{const}::#{name}", t, merged)]
+          end
+          Union.new(const:, variants:, fallback: if generic.empty?
+                                                   nil
+                                                 else
+                                                   klass("#{const}::Other", "#{const}::Other", type,
+                                                         common)
+                                                 end)
+        end
+
+        def signature(merged)
+          [merged.includes, merged.fields.transform_values do |cs|
+            cs.map do |c|
+              [c.node.object_id, c.ctx, c.conditional]
+            end
+          end]
+        end
+
+        def composite_leaf(node)
+          case node
+          when FragmentModule then Named.new(kind: :module, const: node.const, rbs: node.const)
+          when Union
+            consts = [*node.variants.map { |_, k| k.const }, node.fallback&.const].compact
+            Named.new(kind: :union, const: node.const, rbs: consts.size == 1 ? consts.first : "(#{consts.join(" | ")})")
+          else Named.new(kind: :object, const: node.const, rbs: node.const)
+          end
+        end
+
+        def scalar_leaf(type)
+          name = type.graphql_name
+          return Named.new(kind: :enum, const: enum(type), rbs: enum(type)) if type.kind.enum?
+          return Named.new(kind: :float, const: nil, rbs: "Float") if name == "Float"
+          return Named.new(kind: :builtin, const: nil, rbs: BUILTIN[name]) if BUILTIN.key?(name)
+
+          scalar = @config.scalars.fetch(name)
+          Named.new(kind: :scalar, const: scalar[:coder], rbs: scalar[:type])
+        end
+
+        def wrap(type, &)
+          return wrap_non_null(type.of_type, &) if type.non_null?
+
+          Nullable.new(wrap_non_null(type, &))
+        end
+
+        def wrap_non_null(type, &leaf) = type.list? ? List.new(wrap(type.of_type, &leaf)) : leaf.call(type)
+
+        def input_type(node)
+          return wrap_input_non_null(node.of_type) if node.is_a?(Nodes::NonNullType)
+
+          Nullable.new(wrap_input_non_null(node))
+        end
+
+        def wrap_input_non_null(node)
+          return List.new(input_type(node.of_type)) if node.is_a?(Nodes::ListType)
+
+          input_leaf(@schema.get_type(node.name))
+        end
+
+        def input_leaf(type)
+          return scalar_leaf(type) unless type.kind.input_object?
+
+          const = "#{namespace}::Types::#{@naming.type_name(type.graphql_name)}"
+          unless @types.key?(type.graphql_name)
+            @types[type.graphql_name] = nil
+            @types[type.graphql_name] = InputObject.new(const:, fields: input_fields(type, const))
+          end
+          Named.new(kind: :input, const:, rbs: const)
+        end
+
+        def input_fields(type, const)
+          fields = type.arguments.values.map do |arg|
+            field_type = wrap(arg.type) { |t| input_leaf(t) }
+            name = @naming.method_name(arg.graphql_name, "#{const}##{arg.graphql_name}")
+            optional = field_type.is_a?(Nullable) || arg.default_value?
+            Argument.new(key: arg.graphql_name, name:, type: field_type, optional:)
+          end
+          @naming.unique!(fields.map(&:name), const)
+          fields
+        end
+
+        def enum(type)
+          const = "#{namespace}::Types::#{@naming.type_name(type.graphql_name)}"
+          @types[type.graphql_name] ||= begin
+            values = type.values.keys.map { |v| [@naming.enum_constant(v), v] }
+            @naming.unique!(values.map(&:first), const)
+            Enum.new(const:, values:)
+          end
+          const
+        end
+
+        def possible(type) = @possible[type.graphql_name] ||= @schema.possible_types(type)
+
+        # True when every object that can be `parent` is also a `type`, so a selection on `type` always applies.
+        def covers?(type, parent) = (possible(parent) - possible(type)).empty?
+
+        def covering(parent) = ->(type) { covers?(type, parent) }
+
+        def applies_to(object_type) = ->(type) { possible(type).include?(object_type) }
+
+        def dependency_order(fragments)
+          by_const = fragments.to_h { |f| [f.const, f] }
+          ordered = []
+          visit = lambda do |f|
+            next if ordered.include?(f)
+
+            f.includes.each { |c| visit.call(by_const[c]) if by_const[c] }
+            ordered << f
+          end
+          fragments.each(&visit)
+          ordered
+        end
+      end
+    end
+  end
+end

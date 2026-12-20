@@ -1,8 +1,51 @@
 # frozen_string_literal: true
 
+require "graphql"
+require "prism"
+require "rbs"
 require "graphql_rbs"
+require_relative "codegen/config"
+require_relative "codegen/schema_loader"
+require_relative "codegen/document_loader"
+require_relative "codegen/validator"
+require_relative "codegen/transformer"
+require_relative "codegen/naming"
+require_relative "codegen/ir"
+require_relative "codegen/ruby_emitter"
+require_relative "codegen/rbs_emitter"
+require_relative "codegen/writer"
+require_relative "codegen/cli"
 
 module GraphqlRbs
   module Codegen
+    class Error < StandardError; end
+
+    Output = Data.define(:files, :warnings)
+
+    # Returns every generated file as { "ruby" => { "name.rb" => source }, "rbs" => { "name.rbs" => source } }.
+    def self.generate(config)
+      schema = SchemaLoader.load(File.join(config.root, config.schema))
+      sources = DocumentLoader.load(config.root, config.documents)
+      document = GraphQL::Language::Nodes::Document.new(definitions: sources.flat_map { |s| s.document.definitions })
+      Validator.validate!(schema, document, config)
+      naming = Naming.new(config)
+      program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
+      files = { "ruby" => RubyEmitter.new(config).emit(program), "rbs" => RbsEmitter.new(config).emit(program) }
+      verify_syntax!(files)
+      Output.new(files:, warnings: naming.warnings)
+    end
+
+    # A syntax error here is a generator bug; fail before anything is written.
+    def self.verify_syntax!(files)
+      files["ruby"].each do |name, source|
+        result = Prism.parse(source)
+        raise Error, "generated #{name} is not valid Ruby: #{result.errors.first.message}" if result.failure?
+      end
+      files["rbs"].each do |name, source|
+        RBS::Parser.parse_signature(source)
+      rescue RBS::ParsingError => e
+        raise Error, "generated #{name} is not valid RBS: #{e.message}"
+      end
+    end
   end
 end

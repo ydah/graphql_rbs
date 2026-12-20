@@ -34,3 +34,9 @@ Metrics/MethodLength:
 Metrics/BlockLength:
   Exclude:
     - "spec/**/*"
+
+Naming/MethodParameterName:
+  AllowedNames: [op, io, id, to, by, on, in, at]
+
+Metrics/ClassLength:
+  Max: 250

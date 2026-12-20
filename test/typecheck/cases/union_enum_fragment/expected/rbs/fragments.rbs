@@ -3,8 +3,8 @@
 module GitHubClient
   module Fragments
     module UserFields
-      attr_reader id: String
-      attr_reader name: String
+      def id: () -> String
+      def name: () -> String
     end
   end
 end

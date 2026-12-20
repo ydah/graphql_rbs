@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Type-checks the runtime and every case under cases/ with Steep and Sorbet, then runs each good.rb.
+# For each case under cases/: the generator must reproduce expected/, Steep and Sorbet must accept the generated code
+# and good.rb, bad.rb must report exactly expected_errors.yml, and good.rb must run. The runtime is type-checked too.
 # good.rb and the generated files must be clean; bad.rb must report exactly expected_errors.yml.
 require "open3"
 require "yaml"
@@ -32,7 +33,14 @@ module Typecheck
     expected = YAML.load_file(File.join(dir, "expected_errors.yml"))
     files = [File.join(ROOT, "rbi/graphql_rbs.rbi"), File.join(__dir__, "support/fake_client.rb"),
              *Dir[File.join(dir, "expected/ruby/*.rb")], File.join(dir, "good.rb"), File.join(dir, "bad.rb")]
-    compare("steep", steep(dir), expected) + compare("sorbet", sorbet(dir, files), expected) + run_good(dir)
+    generated(dir) + compare("steep", steep(dir), expected) + compare("sorbet", sorbet(dir, files), expected) +
+      run_good(dir)
+  end
+
+  def generated(dir)
+    out, status = Open3.capture2e(RbConfig.ruby, "-I", File.join(ROOT, "lib"), File.join(ROOT, "exe/graphql-rbs"),
+                                  "check", chdir: dir)
+    status.success? ? [] : ["graphql-rbs check failed:\n#{out}"]
   end
 
   def run_good(dir)

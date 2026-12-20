@@ -34,3 +34,10 @@ bot = GitHubClient::ActorQuery::Data.from_h(
 ).actor
 owner = bot.is_a?(GitHubClient::ActorQuery::Actor::Bot) ? bot.owner : nil
 raise "owner" unless owner && Greeter.display_name(owner) == "matz (1)"
+
+begin
+  GitHubClient::ActorQuery::Data.from_h({ "actor" => { "__typename" => "Ghost" } })
+  raise "expected UnknownTypename"
+rescue GraphqlRbs::UnknownTypename => e
+  raise e.message unless e.message == 'actor: "Ghost"'
+end

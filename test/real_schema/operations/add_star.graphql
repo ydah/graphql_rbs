@@ -1,0 +1,10 @@
+mutation AddStar($input: AddStarInput!) {
+  addStar(input: $input) {
+    clientMutationId
+    starrable {
+      id
+      viewerHasStarred
+      stargazerCount
+    }
+  }
+}

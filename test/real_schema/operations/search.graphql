@@ -1,0 +1,20 @@
+query Search($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
+    issueCount
+    nodes {
+      ... on Issue {
+        number
+        title
+        repository {
+          ...RepositoryCard
+        }
+      }
+      ... on PullRequest {
+        number
+        title
+        isDraft
+        mergedAt
+      }
+    }
+  }
+}

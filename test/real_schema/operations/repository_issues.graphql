@@ -1,0 +1,27 @@
+query RepositoryIssues($owner: String!, $name: String!, $first: Int = 10, $after: String, $states: [IssueState!]) {
+  repository(owner: $owner, name: $name) {
+    nameWithOwner
+    stargazerCount
+    issues(first: $first, after: $after, states: $states, orderBy: { field: CREATED_AT, direction: DESC }) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        number
+        title
+        state
+        author {
+          login
+        }
+        labels(first: 5) {
+          nodes {
+            name
+            color
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+query Viewer {
+  viewer {
+    login
+    name
+    createdAt
+    avatarUrl(size: 64)
+  }
+}

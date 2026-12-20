@@ -4,7 +4,8 @@ module Todo
   module Types
     class MetaInput < GraphqlRbs::Object
       attr_reader source: String
-      def initialize: (source: String) -> void
+      attr_reader label: (String | GraphqlRbs::Null)?
+      def initialize: (source: String, ?label: (String | GraphqlRbs::Null)?) -> void
       def to_graphql: () -> Hash[String, untyped]
     end
 

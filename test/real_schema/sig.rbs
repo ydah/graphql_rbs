@@ -1,0 +1,3 @@
+class Cards
+  def self.line: (GitHubClient::Fragments::RepositoryCard repo) -> String
+end

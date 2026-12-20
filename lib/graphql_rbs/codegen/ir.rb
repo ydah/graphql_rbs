@@ -114,8 +114,11 @@ module GraphqlRbs
                          optional: type.is_a?(Nullable) || !v.default_value.nil?)
           end
           @naming.unique!(args.map(&:name), "#{const}.execute")
-          args
+          required_first(args)
         end
+
+        # Sorbet rejects a signature that declares an optional keyword before a required one.
+        def required_first(args) = args.partition { |a| !a.optional }.flatten
 
         def fragment(definition)
           const = fragment_const(definition.name)
@@ -296,7 +299,7 @@ module GraphqlRbs
             Argument.new(key: arg.graphql_name, name:, type: field_type, optional:)
           end
           @naming.unique!(fields.map(&:name), const)
-          fields
+          required_first(fields)
         end
 
         def enum(type)

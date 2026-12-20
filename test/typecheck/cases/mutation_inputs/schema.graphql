@@ -6,6 +6,7 @@ enum Priority {
 }
 
 input MetaInput {
+  label: String
   source: String!
 }
 

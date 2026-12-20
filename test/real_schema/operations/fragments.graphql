@@ -1,0 +1,26 @@
+fragment OwnerCard on RepositoryOwner {
+  login
+  url
+}
+
+fragment RepositoryBasics on Repository {
+  nameWithOwner
+  owner {
+    ...OwnerCard
+  }
+}
+
+fragment RepositoryCard on Repository {
+  ...RepositoryBasics
+  description
+  primaryLanguage {
+    name
+  }
+}
+
+query RepositoryCardQuery($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    ...RepositoryCard
+    updatedAt
+  }
+}

@@ -7,6 +7,7 @@ AllCops:
     - "test/typecheck/cases/*/bad.rb"
     - "**/Steepfile"
     - "vendor/**/*"
+    - "tmp/**/*"
 
 Style/StringLiterals:
   EnforcedStyle: double_quotes

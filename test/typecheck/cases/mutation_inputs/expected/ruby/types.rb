@@ -8,15 +8,19 @@ module Todo
       #: String
       attr_reader :source
 
-      #: (source: String) -> void
-      def initialize(source:)
+      #: (String | GraphqlRbs::Null)?
+      attr_reader :label
+
+      #: (source: String, ?label: (String | GraphqlRbs::Null)?) -> void
+      def initialize(source:, label: nil)
         @source = source
+        @label = label
         freeze
       end
 
       #: -> Hash[String, untyped]
       def to_graphql
-        GraphqlRbs.variables({ "source" => @source })
+        GraphqlRbs.variables({ "source" => @source, "label" => @label })
       end
     end
 

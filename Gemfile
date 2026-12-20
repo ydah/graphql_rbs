@@ -2,12 +2,12 @@
 
 source "https://rubygems.org"
 
-# Specify your gem's dependencies in graphql_rbs.gemspec
-gemspec
+gemspec name: "graphql_rbs"
+gemspec name: "graphql_rbs-codegen"
 
 gem "irb"
 gem "rake", ">= 13.0"
-
 gem "rspec"
-
 gem "rubocop"
+gem "sorbet-static", ENV.fetch("SORBET_VERSION", "= 0.6.13798")
+gem "steep", "~> 2.2"

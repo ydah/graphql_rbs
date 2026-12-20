@@ -4,6 +4,7 @@ AllCops:
   SuggestExtensions: false
   Exclude:
     - "test/typecheck/cases/*/expected/**/*"
+    - "test/typecheck/cases/*/bad.rb"
     - "**/Steepfile"
     - "vendor/**/*"
 

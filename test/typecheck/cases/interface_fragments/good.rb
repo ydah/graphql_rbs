@@ -46,5 +46,5 @@ raise titles.inspect unless titles == ["ruby by Ruby", nil, "u1"]
 
 me = data.me
 raise "me" unless Profile.describe(me) == "Matz @matz + Koichi (ko1)" && me.best_friend&.login == "ko1"
-raise "pattern" unless (me in { login: "matz", best_friend: { name: "Koichi" } })
+raise "pattern" unless me in { login: "matz", best_friend: { name: "Koichi" } }
 raise "variables" unless client.last_variables == { "id" => "u1", "ids" => %w[r1 x u1] }

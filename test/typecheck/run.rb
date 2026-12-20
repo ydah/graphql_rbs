@@ -78,16 +78,19 @@ module Typecheck
   end
 
   def compare(checker, actual, expected)
-    stray = actual.reject { |d| d.file == "bad.rb" }.map { |d| "#{checker} #{d.file}:#{d.line}: #{d.message}" }
-    remaining = actual.select { |d| d.file == "bad.rb" }
-    missing = expected.select { |e| e.key?(checker) }.filter_map do |e|
-      hit = remaining.index { |d| d.line == e.fetch("line") && d.message.include?(e.fetch(checker)) }
-      next "#{checker} missing bad.rb:#{e["line"]}: #{e[checker]}" unless hit
-
-      remaining = remaining.reject.with_index { |_, i| i == hit }
-      nil
+    bad, stray = actual.partition { |d| d.file == "bad.rb" }
+    missing = expected.select { |e| e.key?(checker) }.reject do |e|
+      hit = bad.index { |d| d.line == e.fetch("line") && d.message.include?(e.fetch(checker)) }
+      bad = bad.reject.with_index { |_, i| i == hit } if hit
+      hit
     end
-    stray + missing + remaining.map { |d| "#{checker} unexpected bad.rb:#{d.line}: #{d.message}" }
+    report(checker, stray, missing, bad)
+  end
+
+  def report(checker, stray, missing, unexpected)
+    stray.map { |d| "#{checker} #{d.file}:#{d.line}: #{d.message}" } +
+      missing.map { |e| "#{checker} missing bad.rb:#{e["line"]}: #{e[checker]}" } +
+      unexpected.map { |d| "#{checker} unexpected bad.rb:#{d.line}: #{d.message}" }
   end
 end
 

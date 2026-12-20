@@ -13,7 +13,7 @@ data = result.data!.data
 
 summary = [data.class_, data.hash_, data.end_, data.then_, data.tags&.join, data.matrix.map { |row| row&.sum },
            data.grid&.first&.first, data.statuses&.map(&:value), data.dates.first&.yday, data.price&.to_s("F"),
-           data.meta, data.ratio, data.time&.hours, data.related&.first&.first&.id,
+           data.meta, data.ratio, data.time&.hours, data.related.to_a.dig(0, 0)&.id,
            data.status&.first == Shop::Client::Types::Status::CLOSED]
 expected = ["book", "abc", 3, false, "ab", [3, nil], 1.0, ["OPEN"], 2, "1.5", nil, 2.0, 4, "i2", true]
 raise summary.inspect unless summary == expected

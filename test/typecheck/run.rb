@@ -3,7 +3,6 @@
 # For each case under cases/: the generator must reproduce expected/, Steep and Sorbet must accept the generated code
 # and good.rb, bad.rb must report exactly expected_errors.yml (an entry may name one checker only, as Sorbet reports
 # some mistakes once per union component), and good.rb must run. The runtime is type-checked too.
-# good.rb and the generated files must be clean; bad.rb must report exactly expected_errors.yml.
 require "open3"
 require "yaml"
 

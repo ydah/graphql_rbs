@@ -2,7 +2,6 @@
 
 module GraphqlRbs
   module Codegen
-    # graphql-ruby's static validation plus the rules this generator needs to produce typed code.
     class Validator
       BUILTIN_SCALARS = %w[String Int Float Boolean ID].freeze
 

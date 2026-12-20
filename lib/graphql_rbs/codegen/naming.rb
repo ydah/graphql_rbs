@@ -65,7 +65,6 @@ module GraphqlRbs
         name.match?(/\A[A-Z]/) ? name : "V#{name}"
       end
 
-      # Raises when two GraphQL names map to the same Ruby name.
       def unique!(names, where)
         duplicate = names.tally.find { |_, count| count > 1 }&.first
         raise Error, "#{where}: more than one field maps to the Ruby name #{duplicate}" if duplicate

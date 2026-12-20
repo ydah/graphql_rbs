@@ -2,7 +2,6 @@
 
 module GraphqlRbs
   module Codegen
-    # The intermediate representation both emitters read. Every node is immutable data.
     module IR
       # kind: :builtin, :float, :enum, :scalar (const is the coder), :object, :union, :module, :input
       Named = Data.define(:kind, :const, :rbs)
@@ -127,7 +126,6 @@ module GraphqlRbs
                                              covering(type)))
         end
 
-        # Merges the selections (with their fragments) that apply, per `applies`, into one field list per response key.
         def merge(groups, applies)
           fields = {}
           includes = groups.filter_map { |_, ctx, _, _| ctx&.const }.uniq

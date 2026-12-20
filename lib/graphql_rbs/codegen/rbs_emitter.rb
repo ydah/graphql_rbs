@@ -2,7 +2,6 @@
 
 module GraphqlRbs
   module Codegen
-    # Steep signatures for the same IR the RubyEmitter reads.
     class RbsEmitter
       FROM_H = "(Hash[String, untyped] h, ?String path)"
 
@@ -33,7 +32,6 @@ module GraphqlRbs
 
       def blocks(list) = indent(list.each_with_index.flat_map { |b, i| i.zero? ? b : ["", *b] })
 
-      # Nested declarations each followed by a blank line, then the member lines.
       def members(nested, lines) = indent([*nested.flat_map { |n| [*n, ""] }, *lines])
 
       def short(const) = const.split("::").last

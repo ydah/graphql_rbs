@@ -2,7 +2,6 @@
 # frozen_string_literal: true
 
 module GraphqlRbs
-  # Base class of generated result and input classes: frozen value objects.
   class Object
     #: -> Hash[Symbol, untyped]
     def to_h

@@ -9,3 +9,8 @@ require "rubocop/rake_task"
 RuboCop::RakeTask.new
 
 task default: %i[spec rubocop]
+
+desc "Type-check generated code with Steep and Sorbet"
+task :typecheck do
+  ruby "test/typecheck/run.rb"
+end

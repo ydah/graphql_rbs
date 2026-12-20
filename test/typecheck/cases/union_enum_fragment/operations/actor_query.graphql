@@ -1,0 +1,8 @@
+query ActorQuery($id: ID!) {
+  actor(id: $id) {
+    ... on User { ...UserFields role joinedAt }
+    ... on Bot { id name owner { ...UserFields } }
+  }
+}
+
+fragment UserFields on User { id name }

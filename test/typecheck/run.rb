@@ -1,0 +1,73 @@
+# frozen_string_literal: true
+
+# Type-checks every case under cases/ with Steep and Sorbet.
+# good.rb and the generated files must be clean; bad.rb must report exactly expected_errors.yml.
+require "open3"
+require "yaml"
+
+module Typecheck
+  ROOT = File.expand_path("../..", __dir__)
+  CASES = File.join(__dir__, "cases")
+  SORBET = File.join(Gem::Specification.find_by_name("sorbet-static").full_gem_path, "libexec", "sorbet")
+  SORBET_FLAGS = %w[--parser=prism --enable-experimental-rbs-comments --no-config].freeze
+  Diagnostic = Data.define(:file, :line, :message)
+
+  module_function
+
+  def run(names)
+    names = Dir.children(CASES).sort if names.empty?
+    failures = names.flat_map { |name| check_case(File.join(CASES, name)).map { |f| "#{name}: #{f}" } }
+    failures.each { |f| warn f }
+    puts "#{names.size} cases, #{failures.size} failures"
+    failures
+  end
+
+  def check_case(dir)
+    expected = YAML.load_file(File.join(dir, "expected_errors.yml"))
+    compare("steep", steep(dir), expected) + compare("sorbet", sorbet(dir), expected)
+  end
+
+  def steep(dir)
+    out = capture(%w[bundle exec steep check], dir)
+    found = out.scan(/^(\S+):(\d+):\d+: \[\w+\] (.*)$/).map { |f, l, m| Diagnostic.new(f, l.to_i, m) }
+    total = out[/Detected (\d+) problems?/, 1]&.to_i || (out.include?("No type error detected") ? 0 : nil)
+    verify_total("steep", out, found, total)
+  end
+
+  def sorbet(dir)
+    files = [File.join(ROOT, "rbi/graphql_rbs.rbi"), File.join(__dir__, "support/fake_client.rb"),
+             *Dir[File.join(dir, "expected/ruby/*.rb")], File.join(dir, "good.rb"), File.join(dir, "bad.rb")]
+    out = capture([SORBET, *SORBET_FLAGS, *files], dir)
+    found = out.scan(/^(\S+):(\d+): (.*?)(?: https:\S+)?$/).map do |f, l, m|
+      Diagnostic.new(f.delete_prefix("#{dir}/"), l.to_i, m)
+    end
+    total = out[/^Errors: (\d+)/, 1]&.to_i || (out.include?("No errors!") ? 0 : nil)
+    verify_total("sorbet", out, found, total)
+  end
+
+  def verify_total(checker, out, found, total)
+    return found if total == found.size
+
+    [Diagnostic.new("(#{checker})", 0, "parsed #{found.size} diagnostics, summary says #{total.inspect}:\n#{out}")]
+  end
+
+  def capture(cmd, dir)
+    out, = Open3.capture2e(*cmd, chdir: dir)
+    out
+  end
+
+  def compare(checker, actual, expected)
+    stray = actual.reject { |d| d.file == "bad.rb" }.map { |d| "#{checker} #{d.file}:#{d.line}: #{d.message}" }
+    remaining = actual.select { |d| d.file == "bad.rb" }
+    missing = expected.filter_map do |e|
+      hit = remaining.index { |d| d.line == e.fetch("line") && d.message.include?(e.fetch(checker)) }
+      next "#{checker} missing bad.rb:#{e["line"]}: #{e[checker]}" unless hit
+
+      remaining = remaining.reject.with_index { |_, i| i == hit }
+      nil
+    end
+    stray + missing + remaining.map { |d| "#{checker} unexpected bad.rb:#{d.line}: #{d.message}" }
+  end
+end
+
+exit(Typecheck.run(ARGV).empty? ? 0 : 1) if $PROGRAM_NAME == __FILE__

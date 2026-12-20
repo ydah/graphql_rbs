@@ -1,4 +1,94 @@
 module GraphqlRbs
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+
+  class ResponseError < StandardError
+    attr_reader errors: Array[GraphqlRbs::Error]
+    def initialize: (Array[GraphqlRbs::Error] errors) -> void
+  end
+
+  class HTTPError < StandardError
+    attr_reader status: Integer
+    attr_reader body: String
+    def initialize: (Integer status, String body) -> void
+  end
+
+  class DecodeError < StandardError
+    attr_reader path: String
+    def initialize: (String path) -> void
+  end
+
+  class UnknownTypename < StandardError
+  end
+
+  class UnknownEnumValue < StandardError
+  end
+
+  class Error
+    attr_reader message: String
+    attr_reader path: Array[String | Integer]?
+    attr_reader extensions: Hash[String, untyped]?
+    def initialize: (message: String, path: Array[String | Integer]?, extensions: Hash[String, untyped]?) -> void
+    def self.list: (untyped raw) -> Array[GraphqlRbs::Error]
+  end
+
+  class Object
+    def to_h: () -> Hash[Symbol, untyped]
+    def deconstruct_keys: (Array[Symbol]? _keys) -> Hash[Symbol, untyped]
+    def ==: (untyped other) -> bool
+    def eql?: (untyped other) -> bool
+    def hash: () -> Integer
+  end
+
+  class Enum
+    attr_reader value: String
+    def initialize: (String value, ?unknown: bool) -> void
+    def unknown?: () -> bool
+    def to_s: () -> String
+    def to_graphql: () -> String
+    def ==: (untyped other) -> bool
+    def eql?: (untyped other) -> bool
+    def hash: () -> Integer
+  end
+
+  class Null
+  end
+
+  NULL: GraphqlRbs::Null
+
+  class Client
+    def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+  end
+
+  class HTTP < Client
+    def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?timeout: Numeric) -> void
+  end
+
+  module Scalars
+    class ISO8601Time
+      def self.decode: (String value) -> Time
+      def self.encode: (Time value) -> String
+    end
+
+    class ISO8601Date
+      def self.decode: (String value) -> Date
+      def self.encode: (Date value) -> String
+    end
+
+    class BigDecimal
+      def self.decode: (String | Numeric value) -> ::BigDecimal
+      def self.encode: (::BigDecimal value) -> String
+    end
+
+    class Passthrough
+      def self.decode: (untyped value) -> untyped
+      def self.encode: (untyped value) -> untyped
+    end
+  end
+
+  def self.variables: (Hash[String, untyped] variables) -> Hash[String, untyped]
+  def self.encode: (untyped value) -> untyped
+  def self.map: (untyped value) { (untyped) -> untyped } -> untyped
+  def self.fetch: (Hash[String, untyped] h, String key, String path) -> untyped
+  def self.non_null: (untyped value, String path) -> untyped
+  def self.path: (String path, String | Integer key) -> String
 end

@@ -17,7 +17,9 @@ jobs:
     strategy:
       matrix:
         ruby:
-          - '4.0.10'
+          - '3.3'
+          - '3.4'
+          - '4.0'
 
     steps:
       - uses: actions/checkout@v6
@@ -30,3 +32,24 @@ jobs:
           bundler-cache: true
       - name: Run the default task
         run: bundle exec rake
+
+  typecheck:
+    runs-on: ubuntu-latest
+    name: Typecheck (Ruby ${{ matrix.ruby }})
+    strategy:
+      matrix:
+        ruby:
+          - '3.3'
+          - '4.0'
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - name: Type-check generated code with Steep and the pinned Sorbet
+        run: bundle exec rake typecheck

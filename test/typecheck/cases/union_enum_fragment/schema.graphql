@@ -1,0 +1,24 @@
+scalar DateTime
+
+enum Role { ADMIN MEMBER }
+
+interface Node { id: ID! }
+
+type User implements Node {
+  id: ID!
+  name: String!
+  role: Role!
+  joinedAt: DateTime
+}
+
+type Bot implements Node {
+  id: ID!
+  name: String!
+  owner: User
+}
+
+union Actor = User | Bot
+
+type Query {
+  actor(id: ID!): Actor
+}

@@ -1,0 +1,12 @@
+- line: 5
+  steep: "does not have method `name`"
+  sorbet: "Method `name` does not exist on `NilClass`"
+- line: 6
+  steep: "Cannot pass a value of type `::Integer` as an argument of type `::String`"
+  sorbet: "Expected `String` but found `Integer(1)` for argument `id`"
+- line: 8
+  steep: "`::GitHubClient::Types::Role` does not have method `upcase`"
+  sorbet: "Method `upcase` does not exist on `GitHubClient::Types::Role`"
+- line: 9
+  steep: "`::GitHubClient::ActorQuery::Actor::User` does not have method `owner`"
+  sorbet: "Method `owner` does not exist on `GitHubClient::ActorQuery::Actor::User`"

@@ -1,0 +1,5 @@
+class FakeClient < GraphqlRbs::Client
+  @response: Hash[String, untyped]
+  attr_reader last_variables: Hash[String, untyped]?
+  def initialize: (Hash[String, untyped] response) -> void
+end

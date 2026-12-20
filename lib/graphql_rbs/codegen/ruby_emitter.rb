@@ -64,12 +64,12 @@ module GraphqlRbs
       def input(node)
         sig = node.fields.map { |f| "#{"?" if f.optional}#{f.name}: #{IR.input_rbs(f)}" }.join(", ")
         params = node.fields.map { |f| "#{f.name}:#{" nil" if f.optional}" }.join(", ")
-        constructor = ["#: (#{sig}) -> void", "def initialize(#{params})",
-                      *node.fields.map { |f| "  @#{f.name} = #{f.name}" }, "  freeze", "end"]
+        init = ["#: (#{sig}) -> void", "def initialize(#{params})",
+                *node.fields.map { |f| "  @#{f.name} = #{f.name}" }, "  freeze", "end"]
         to_graphql = ["#: -> Hash[String, untyped]", "def to_graphql",
                       "  GraphqlRbs.variables(#{variables_hash(node.fields, "@")})", "end"]
         attrs = node.fields.map { |f| ["#: #{IR.input_rbs(f)}", "attr_reader :#{f.name}"] }
-        ["class #{short(node.const)} < GraphqlRbs::Object", *body([*attrs, constructor, to_graphql]), "end"]
+        ["class #{short(node.const)} < GraphqlRbs::Object", *body([*attrs, init, to_graphql]), "end"]
       end
 
       def variables_hash(arguments, prefix = "")

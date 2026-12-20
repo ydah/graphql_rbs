@@ -1,0 +1,5 @@
+dependencies:
+  - name: uri
+  - name: time
+  - name: date
+  - name: bigdecimal

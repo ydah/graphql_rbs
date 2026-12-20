@@ -60,7 +60,14 @@ module GraphqlRbs
   end
 
   class HTTP < Client
+    @uri: URI::Generic
+    @headers: ^() -> Hash[String, String]
+    @timeout: Numeric
     def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?timeout: Numeric) -> void
+
+    private
+
+    def parse: (Integer status, String body) -> Hash[String, untyped]
   end
 
   module Scalars
@@ -88,7 +95,7 @@ module GraphqlRbs
   def self.variables: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.encode: (untyped value) -> untyped
   def self.map: (untyped value) { (untyped) -> untyped } -> untyped
-  def self.fetch: (Hash[String, untyped] h, String key, String path) -> untyped
+  def self.fetch: (Hash[String, untyped] hash, String key, String path) -> untyped
   def self.non_null: (untyped value, String path) -> untyped
   def self.path: (String path, String | Integer key) -> String
 end

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Type-checks every case under cases/ with Steep and Sorbet.
+# Type-checks the runtime and every case under cases/ with Steep and Sorbet, then runs each good.rb.
 # good.rb and the generated files must be clean; bad.rb must report exactly expected_errors.yml.
 require "open3"
 require "yaml"
@@ -16,15 +16,29 @@ module Typecheck
 
   def run(names)
     names = Dir.children(CASES).sort if names.empty?
-    failures = names.flat_map { |name| check_case(File.join(CASES, name)).map { |f| "#{name}: #{f}" } }
+    failures = check_runtime.map { |f| "runtime: #{f}" } +
+               names.flat_map { |name| check_case(File.join(CASES, name)).map { |f| "#{name}: #{f}" } }
     failures.each { |f| warn f }
     puts "#{names.size} cases, #{failures.size} failures"
     failures
   end
 
+  def check_runtime
+    files = Dir[File.join(ROOT, "lib/graphql_rbs{,/**/*}.rb")].grep_v(/codegen/)
+    compare("steep", steep(ROOT), []) + compare("sorbet", sorbet(ROOT, files), [])
+  end
+
   def check_case(dir)
     expected = YAML.load_file(File.join(dir, "expected_errors.yml"))
-    compare("steep", steep(dir), expected) + compare("sorbet", sorbet(dir), expected)
+    files = [File.join(ROOT, "rbi/graphql_rbs.rbi"), File.join(__dir__, "support/fake_client.rb"),
+             *Dir[File.join(dir, "expected/ruby/*.rb")], File.join(dir, "good.rb"), File.join(dir, "bad.rb")]
+    compare("steep", steep(dir), expected) + compare("sorbet", sorbet(dir, files), expected) + run_good(dir)
+  end
+
+  def run_good(dir)
+    out, status = Open3.capture2e(RbConfig.ruby, "-I", File.join(ROOT, "lib"), "-r", "./expected/ruby/index",
+                                  "-r", File.join(__dir__, "support/fake_client"), "good.rb", chdir: dir)
+    status.success? ? [] : ["ruby good.rb failed:\n#{out}"]
   end
 
   def steep(dir)
@@ -34,9 +48,7 @@ module Typecheck
     verify_total("steep", out, found, total)
   end
 
-  def sorbet(dir)
-    files = [File.join(ROOT, "rbi/graphql_rbs.rbi"), File.join(__dir__, "support/fake_client.rb"),
-             *Dir[File.join(dir, "expected/ruby/*.rb")], File.join(dir, "good.rb"), File.join(dir, "bad.rb")]
+  def sorbet(dir, files)
     out = capture([SORBET, *SORBET_FLAGS, *files], dir)
     found = out.scan(/^(\S+):(\d+): (.*?)(?: https:\S+)?$/).map do |f, l, m|
       Diagnostic.new(f.delete_prefix("#{dir}/"), l.to_i, m)

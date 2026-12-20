@@ -30,3 +30,7 @@ Metrics/PerceivedComplexity:
 
 Metrics/MethodLength:
   Max: 25
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"

@@ -165,8 +165,8 @@ module GraphqlRbs
   sig { params(value: T.untyped, block: T.proc.params(arg0: T.untyped).returns(T.untyped)).returns(T.untyped) }
   def self.map(value, &block); end
 
-  sig { params(h: T::Hash[String, T.untyped], key: String, path: String).returns(T.untyped) }
-  def self.fetch(h, key, path); end
+  sig { params(hash: T::Hash[String, T.untyped], key: String, path: String).returns(T.untyped) }
+  def self.fetch(hash, key, path); end
 
   sig { params(value: T.untyped, path: String).returns(T.untyped) }
   def self.non_null(value, path); end

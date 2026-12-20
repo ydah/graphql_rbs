@@ -34,7 +34,8 @@ module RealSchema
 
   def sorbet_files
     [File.join(Typecheck::ROOT, "rbi/graphql_rbs.rbi"),
-     File.join(Typecheck::ROOT, "test/typecheck/support/fake_client.rb"), *Dir[File.join(Typecheck::ROOT, "tmp/github/ruby/*.rb")], File.join(DIR, "good.rb")]
+     File.join(Typecheck::ROOT, "test/typecheck/support/fake_client.rb"),
+     *Dir[File.join(Typecheck::ROOT, "tmp/github/ruby/*.rb")], File.join(DIR, "good.rb")]
   end
 
   def run_good

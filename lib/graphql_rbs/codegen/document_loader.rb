@@ -12,7 +12,8 @@ module GraphqlRbs
         raise Error, "no .graphql documents match #{patterns.join(", ")}" if paths.empty?
 
         paths.map do |path|
-          Source.new(path:, document: GraphQL.parse(File.read(File.join(root, path)), filename: path))
+          text = File.read(File.join(root, path), encoding: "UTF-8")
+          Source.new(path:, document: GraphQL.parse(text, filename: path))
         rescue GraphQL::ParseError => e
           raise Error, "#{path}:#{e.line}:#{e.col}: #{e.message}"
         end

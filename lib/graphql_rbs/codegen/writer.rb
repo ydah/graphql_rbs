@@ -16,7 +16,7 @@ module GraphqlRbs
       def write(output)
         planned = plan(output)
         planned.each do |path, content|
-          next if File.exist?(path) && File.read(path) == content
+          next if File.exist?(path) && File.read(path, encoding: "UTF-8") == content
 
           FileUtils.mkdir_p(File.dirname(path))
           tmp = "#{path}.#{Process.pid}.tmp"
@@ -30,7 +30,7 @@ module GraphqlRbs
       def check(output)
         planned = plan(output)
         changed = planned.filter_map do |path, content|
-          current = File.exist?(path) ? File.read(path) : nil
+          current = File.exist?(path) ? File.read(path, encoding: "UTF-8") : nil
           next if current == content
 
           current ? diff(path, content) : "missing: #{relative(path)}\n"

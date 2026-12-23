@@ -2,6 +2,7 @@
 
 require "graphql_rbs/codegen"
 require "json"
+require "open3"
 require "socket"
 require "stringio"
 require "tmpdir"
@@ -85,6 +86,19 @@ RSpec.describe GraphqlRbs::Codegen do
     File.write(File.join(@dir, "schema.json"), JSON.generate(introspection))
     json_config = project(@dir, { "user.graphql" => query }, schema, "schema" => "schema.json")
     expect(described_class.generate(GraphqlRbs::Codegen::Config.load(json_config)).files).to eq(sdl)
+  end
+
+  it "reads UTF-8 files whatever the locale's encoding is" do
+    text = schema.sub("type User", "\"利用者\" type User")
+    introspection = GraphQL::Schema.from_definition(text).execute(GraphQL::Introspection::INTROSPECTION_QUERY).to_h
+    File.write(File.join(@dir, "schema.json"), JSON.generate(introspection))
+    operation = 'query UserQuery { user(id: "利用者") { name } }'
+    config = project(@dir, { "user.graphql" => operation }, text, "schema" => "schema.json")
+    expect(cli("generate", "-c", config).first).to eq(0)
+
+    out, status = Open3.capture2e(RbConfig.ruby, "-E", "US-ASCII", "-I", File.expand_path("../../lib", __dir__),
+                                  File.expand_path("../../exe/graphql-rbs", __dir__), "check", "-c", config)
+    expect([status.exitstatus, out]).to eq([0, ""])
   end
 
   it "renames readers that collide with Ruby methods and warns" do

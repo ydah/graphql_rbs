@@ -8,7 +8,7 @@ module GraphqlRbs
       module_function
 
       def load(path)
-        text = File.read(path)
+        text = File.read(path, encoding: "UTF-8")
         return GraphQL::Schema.from_definition(text) unless path.end_with?(".json")
 
         json = JSON.parse(text)

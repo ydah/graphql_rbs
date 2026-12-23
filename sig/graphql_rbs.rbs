@@ -39,7 +39,7 @@ module GraphqlRbs
 
   class Object
     def to_h: () -> Hash[Symbol, untyped]
-    def deconstruct_keys: (Array[Symbol]? _keys) -> Hash[Symbol, untyped]
+    def deconstruct_keys: (Array[Symbol]? keys) -> Hash[Symbol, untyped]
     def ==: (untyped other) -> bool
     def eql?: (untyped other) -> bool
     def hash: () -> Integer

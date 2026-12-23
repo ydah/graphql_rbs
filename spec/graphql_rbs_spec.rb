@@ -113,6 +113,8 @@ RSpec.describe GraphqlRbs do
                 in { name: String => name } then name
                 end
       expect(matched).to eq("x")
+      expect(a.deconstruct_keys(%i[name missing])).to eq({ name: "x" })
+      expect(a.deconstruct_keys(nil)).to eq({ name: "x", note: nil })
     end
   end
 

@@ -13,7 +13,7 @@ require "open3"
 require "rbconfig"
 
 ROUNDS = Integer(ENV.fetch("ROUNDS", 7))
-SECONDS = Float(ENV.fetch("SECONDS", 1))
+SECONDS = 1
 
 SCHEMA = <<~GRAPHQL
   scalar DateTime

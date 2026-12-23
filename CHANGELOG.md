@@ -3,6 +3,7 @@
 ### Changed
 
 - Decoding a response is about twice as fast: error paths are built only when decoding fails. `from_h` no longer takes a path argument
+- `==`, `hash` and pattern matching on generated objects no longer build a hash of every attribute
 - A value that a scalar coder rejects, or that has another shape than the schema says, raises `GraphqlRbs::DecodeError` with its path. `UnknownTypename` and `UnknownEnumValue` are now subclasses of `DecodeError`
 
 ### Fixed

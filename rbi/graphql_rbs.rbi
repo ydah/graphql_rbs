@@ -74,8 +74,8 @@ module GraphqlRbs
     sig { returns(T::Hash[Symbol, T.untyped]) }
     def to_h; end
 
-    sig { params(_keys: T.nilable(T::Array[Symbol])).returns(T::Hash[Symbol, T.untyped]) }
-    def deconstruct_keys(_keys); end
+    sig { params(keys: T.nilable(T::Array[Symbol])).returns(T::Hash[Symbol, T.untyped]) }
+    def deconstruct_keys(keys); end
 
     sig { params(other: T.untyped).returns(T::Boolean) }
     def ==(other); end

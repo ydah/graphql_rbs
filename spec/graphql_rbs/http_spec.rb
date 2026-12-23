@@ -50,11 +50,17 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "rejects a URL without a scheme it can use" do
+    expect { described_class.new("localhost:3000/graphql") }
+      .to raise_error(ArgumentError, "not an HTTP or HTTPS URL: localhost:3000/graphql")
+  end
+
   it "connects to an IPv6 literal" do
     skip "no IPv6 loopback" unless Socket.ip_address_list.any?(&:ipv6_loopback?)
 
-    serve(["200 OK", '{"data":{"a":1}}'], host: "::1") do |url, _|
+    serve(["200 OK", '{"data":{"a":1}}'], host: "::1") do |url, requests|
       expect(described_class.new(url).post("{ a }", "Q", {})).to eq({ "data" => { "a" => 1 } })
+      expect(requests.first.first).to match(%r{\APOST /graphql HTTP/1.1\r$}).and match(/^host: \[::1\]:\d+\r$/i)
     end
   end
 

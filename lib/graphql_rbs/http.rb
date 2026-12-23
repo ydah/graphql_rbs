@@ -14,7 +14,10 @@ module GraphqlRbs
     #| ) -> void
     def initialize(url, headers: -> { {} }, timeout: 30, keep_alive: nil)
       super()
-      @uri = URI(url) #: URI::Generic
+      uri = URI(url)
+      raise ArgumentError, "not an HTTP or HTTPS URL: #{url}" unless uri.is_a?(URI::HTTP)
+
+      @uri = uri #: URI::HTTP
       @headers = headers
       @timeout = timeout
       @keep_alive = keep_alive
@@ -25,7 +28,8 @@ module GraphqlRbs
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
-      request = Net::HTTP::Post.new(@uri)
+      # Not the URI itself: older Net::HTTP versions rebuild its host from the Host header and break IPv6 ones.
+      request = Net::HTTP::Post.new(@uri.request_uri)
       request["Content-Type"] = "application/json"
       request["Accept"] = "application/graphql-response+json, application/json"
       @headers.call.each { |name, value| request[name] = value }

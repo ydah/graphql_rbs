@@ -23,6 +23,7 @@
 - Selections that the GraphQL spec forbids but graphql-ruby only warns about are errors
 - Operations, fragments, enums, inputs and enum values named like `String` or `Time` get a trailing underscore, so the generated code type-checks
 - `# steep:ignore` appears only where Steep needs it
+- `GraphqlRbs::HTTP.new` raises `ArgumentError` for a URL that is not HTTP or HTTPS, such as `localhost:3000/graphql`
 - `GraphqlRbs::HTTP` connects to IPv6 literal URLs such as `http://[::1]/graphql`
 - `graphql-rbs` reads its files as UTF-8 when the locale's encoding is not UTF-8
 

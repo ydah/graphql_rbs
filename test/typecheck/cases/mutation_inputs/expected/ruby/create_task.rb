@@ -47,14 +47,14 @@ module Todo
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> Todo::CreateTask::CreateTask::Task
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> Todo::CreateTask::CreateTask::Task
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            title: GraphqlRbs.fetch(h, "title", path),
+            id: GraphqlRbs.fetch(h, "id"),
+            title: GraphqlRbs.fetch(h, "title"),
             note: h["note"],
-            due: h["due"]&.then { |v| GraphqlRbs::Scalars::ISO8601Time.decode(v) },
-            priority: Todo::Types::Priority.decode(GraphqlRbs.fetch(h, "priority", path)),
+            due: GraphqlRbs.optional(h, "due") { |v| GraphqlRbs::Scalars::ISO8601Time.decode(v) },
+            priority: GraphqlRbs.required(h, "priority") { |v| Todo::Types::Priority.decode(v) },
           )
         end
       end
@@ -72,11 +72,11 @@ module Todo
         freeze
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> Todo::CreateTask::CreateTask
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> Todo::CreateTask::CreateTask
+      def self.from_h(h)
         new(
-          task: h["task"]&.then { |v| Todo::CreateTask::CreateTask::Task.from_h(v, GraphqlRbs.path(path, "task")) },
-          errors: GraphqlRbs.fetch(h, "errors", path).each_with_index.map { |e1, i1| GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "errors"), i1)) },
+          task: GraphqlRbs.optional(h, "task") { |v| Todo::CreateTask::CreateTask::Task.from_h(v) },
+          errors: GraphqlRbs.required(h, "errors") { |v| GraphqlRbs.list(v) { |e1| GraphqlRbs.non_null(e1) } },
         )
       end
     end
@@ -91,10 +91,10 @@ module Todo
         freeze
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> Todo::CreateTask::Data
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> Todo::CreateTask::Data
+      def self.from_h(h)
         new(
-          create_task: h["createTask"]&.then { |v| Todo::CreateTask::CreateTask.from_h(v, GraphqlRbs.path(path, "createTask")) },
+          create_task: GraphqlRbs.optional(h, "createTask") { |v| Todo::CreateTask::CreateTask.from_h(v) },
         )
       end
     end

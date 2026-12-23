@@ -15,7 +15,7 @@ module GitHubClient
           attr_reader login: String
           attr_reader name: String
           def initialize: (id: String, login: String, name: String) -> void
-          def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::User::BestFriend
+          def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::User::BestFriend
         end
 
         include GitHubClient::Fragments::UserSummary
@@ -27,7 +27,7 @@ module GitHubClient
         attr_reader name: String
         attr_reader handle: String
         def initialize: (id: String, login: String, best_friend: GitHubClient::NodeQuery::Node::User::BestFriend?, name: String, handle: String) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::User
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::User
       end
 
       class Org < GraphqlRbs::Object
@@ -36,23 +36,23 @@ module GitHubClient
           attr_reader id: String
           attr_reader login: String
           def initialize: (id: String, login: String) -> void
-          def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::Org::Members
+          def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org::Members
         end
 
         attr_reader id: String
         attr_reader org_name: String?
         attr_reader members: Array[GitHubClient::NodeQuery::Node::Org::Members]
         def initialize: (id: String, org_name: String?, members: Array[GitHubClient::NodeQuery::Node::Org::Members]) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::Org
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org
       end
 
       class Other < GraphqlRbs::Object
         attr_reader id: String
         def initialize: (id: String) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::Other
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Other
       end
 
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)
+      def self.from_h: (Hash[String, untyped] h) -> (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)
     end
 
     module Nodes
@@ -61,23 +61,23 @@ module GitHubClient
           include GitHubClient::Fragments::NamedThing
           attr_reader name: String?
           def initialize: (name: String?) -> void
-          def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Nodes::Repo::Owner
+          def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Nodes::Repo::Owner
         end
 
         attr_reader id: String
         attr_reader title: String
         attr_reader owner: GitHubClient::NodeQuery::Nodes::Repo::Owner
         def initialize: (id: String, title: String, owner: GitHubClient::NodeQuery::Nodes::Repo::Owner) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Nodes::Repo
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Nodes::Repo
       end
 
       class Other < GraphqlRbs::Object
         attr_reader id: String
         def initialize: (id: String) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Nodes::Other
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Nodes::Other
       end
 
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> (GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)
+      def self.from_h: (Hash[String, untyped] h) -> (GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)
     end
 
     class Me < GraphqlRbs::Object
@@ -89,7 +89,7 @@ module GitHubClient
         attr_reader login: String
         attr_reader name: String
         def initialize: (id: String, login: String, name: String) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Me::BestFriend
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Me::BestFriend
       end
 
       include GitHubClient::Fragments::UserSummary
@@ -100,7 +100,7 @@ module GitHubClient
       attr_reader best_friend: GitHubClient::NodeQuery::Me::BestFriend?
       attr_reader name: String
       def initialize: (id: String, login: String, best_friend: GitHubClient::NodeQuery::Me::BestFriend?, name: String) -> void
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Me
+      def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Me
     end
 
     class Data < GraphqlRbs::Object
@@ -108,7 +108,7 @@ module GitHubClient
       attr_reader nodes: Array[(GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)?]
       attr_reader me: GitHubClient::NodeQuery::Me
       def initialize: (node: (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)?, nodes: Array[(GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)?], me: GitHubClient::NodeQuery::Me) -> void
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Data
+      def self.from_h: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Data
     end
 
     class Result < GraphqlRbs::Object

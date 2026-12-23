@@ -3,7 +3,7 @@
 module GraphqlRbs
   module Codegen
     class RbsEmitter
-      FROM_H = "(Hash[String, untyped] h, ?String path)"
+      FROM_H = "(Hash[String, untyped] h)"
 
       def initialize(config)
         @config = config

@@ -57,13 +57,13 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Actor::User
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::User
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            name: GraphqlRbs.fetch(h, "name", path),
-            role: GitHubClient::Types::Role.decode(GraphqlRbs.fetch(h, "role", path)),
-            joined_at: h["joinedAt"]&.then { |v| GraphqlRbs::Scalars::ISO8601Time.decode(v) },
+            id: GraphqlRbs.fetch(h, "id"),
+            name: GraphqlRbs.fetch(h, "name"),
+            role: GraphqlRbs.required(h, "role") { |v| GitHubClient::Types::Role.decode(v) },
+            joined_at: GraphqlRbs.optional(h, "joinedAt") { |v| GraphqlRbs::Scalars::ISO8601Time.decode(v) },
           )
         end
       end
@@ -87,11 +87,11 @@ module GitHubClient
             freeze
           end
 
-          #: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Actor::Bot::Owner
-          def self.from_h(h, path = "")
+          #: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::Bot::Owner
+          def self.from_h(h)
             new(
-              id: GraphqlRbs.fetch(h, "id", path),
-              name: GraphqlRbs.fetch(h, "name", path),
+              id: GraphqlRbs.fetch(h, "id"),
+              name: GraphqlRbs.fetch(h, "name"),
             )
           end
         end
@@ -113,22 +113,22 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Actor::Bot
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::Bot
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            name: GraphqlRbs.fetch(h, "name", path),
-            owner: h["owner"]&.then { |v| GitHubClient::ActorQuery::Actor::Bot::Owner.from_h(v, GraphqlRbs.path(path, "owner")) },
+            id: GraphqlRbs.fetch(h, "id"),
+            name: GraphqlRbs.fetch(h, "name"),
+            owner: GraphqlRbs.optional(h, "owner") { |v| GitHubClient::ActorQuery::Actor::Bot::Owner.from_h(v) },
           )
         end
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)
+      def self.from_h(h)
         case h["__typename"]
-        when "User" then GitHubClient::ActorQuery::Actor::User.from_h(h, path)
-        when "Bot" then GitHubClient::ActorQuery::Actor::Bot.from_h(h, path)
-        else raise GraphqlRbs::UnknownTypename, "#{path}: #{h["__typename"].inspect}"
+        when "User" then GitHubClient::ActorQuery::Actor::User.from_h(h)
+        when "Bot" then GitHubClient::ActorQuery::Actor::Bot.from_h(h)
+        else raise GraphqlRbs::UnknownTypename, h["__typename"].inspect
         end
       end
     end
@@ -143,10 +143,10 @@ module GitHubClient
         freeze
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Data
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Data
+      def self.from_h(h)
         new(
-          actor: h["actor"]&.then { |v| GitHubClient::ActorQuery::Actor.from_h(v, GraphqlRbs.path(path, "actor")) },
+          actor: GraphqlRbs.optional(h, "actor") { |v| GitHubClient::ActorQuery::Actor.from_h(v) },
         )
       end
     end

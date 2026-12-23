@@ -10,13 +10,13 @@ module Shop
         class Time_ < GraphqlRbs::Object
           attr_reader hours: Integer
           def initialize: (hours: Integer) -> void
-          def self.from_h: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data_::Time_
+          def self.from_h: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data_::Time_
         end
 
         class Related < GraphqlRbs::Object
           attr_reader id: String
           def initialize: (id: String) -> void
-          def self.from_h: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data_::Related
+          def self.from_h: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data_::Related
         end
 
         attr_reader id: String
@@ -36,21 +36,21 @@ module Shop
         attr_reader related: Array[Array[Shop::Client::ItemQuery::Data_::Related?]]?
         attr_reader status: Array[Shop::Client::Types::Status]?
         def initialize: (id: String, class_: String, hash_: String?, end_: Integer?, then_: bool?, tags: Array[String]?, matrix: Array[Array[Integer]?], grid: Array[Array[Float?]?]?, statuses: Array[Shop::Client::Types::Status]?, dates: Array[Date], price: BigDecimal?, meta: untyped, ratio: Float, time: Shop::Client::ItemQuery::Data_::Time_?, related: Array[Array[Shop::Client::ItemQuery::Data_::Related?]]?, status: Array[Shop::Client::Types::Status]?) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data_
+        def self.from_h: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data_
       end
 
       class Items < GraphqlRbs::Object
         attr_reader id: String
         attr_reader ratio: Float
         def initialize: (id: String, ratio: Float) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Items
+        def self.from_h: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Items
       end
 
       class Data < GraphqlRbs::Object
         attr_reader data: Shop::Client::ItemQuery::Data_
         attr_reader items: Array[Shop::Client::ItemQuery::Items]?
         def initialize: (data: Shop::Client::ItemQuery::Data_, items: Array[Shop::Client::ItemQuery::Items]?) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data
+        def self.from_h: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data
       end
 
       class Result < GraphqlRbs::Object

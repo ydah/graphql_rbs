@@ -13,7 +13,7 @@ module GitHubClient
         attr_reader role: GitHubClient::Types::Role
         attr_reader joined_at: Time?
         def initialize: (id: String, name: String, role: GitHubClient::Types::Role, joined_at: Time?) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Actor::User
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::User
       end
 
       class Bot < GraphqlRbs::Object
@@ -22,23 +22,23 @@ module GitHubClient
           attr_reader id: String
           attr_reader name: String
           def initialize: (id: String, name: String) -> void
-          def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Actor::Bot::Owner
+          def self.from_h: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::Bot::Owner
         end
 
         attr_reader id: String
         attr_reader name: String
         attr_reader owner: GitHubClient::ActorQuery::Actor::Bot::Owner?
         def initialize: (id: String, name: String, owner: GitHubClient::ActorQuery::Actor::Bot::Owner?) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Actor::Bot
+        def self.from_h: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::Bot
       end
 
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)
+      def self.from_h: (Hash[String, untyped] h) -> (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)
     end
 
     class Data < GraphqlRbs::Object
       attr_reader actor: (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)?
       def initialize: (actor: (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)?) -> void
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> GitHubClient::ActorQuery::Data
+      def self.from_h: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Data
     end
 
     class Result < GraphqlRbs::Object

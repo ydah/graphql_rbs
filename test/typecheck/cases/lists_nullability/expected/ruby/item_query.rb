@@ -50,10 +50,10 @@ module Shop
             freeze
           end
 
-          #: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data_::Time_
-          def self.from_h(h, path = "")
+          #: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data_::Time_
+          def self.from_h(h)
             new(
-              hours: GraphqlRbs.fetch(h, "hours", path),
+              hours: GraphqlRbs.fetch(h, "hours"),
             )
           end
         end
@@ -68,10 +68,10 @@ module Shop
             freeze
           end
 
-          #: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data_::Related
-          def self.from_h(h, path = "")
+          #: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data_::Related
+          def self.from_h(h)
             new(
-              id: GraphqlRbs.fetch(h, "id", path),
+              id: GraphqlRbs.fetch(h, "id"),
             )
           end
         end
@@ -145,25 +145,25 @@ module Shop
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data_
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data_
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            class_: GraphqlRbs.fetch(h, "class", path),
+            id: GraphqlRbs.fetch(h, "id"),
+            class_: GraphqlRbs.fetch(h, "class"),
             hash_: h["hash"],
             end_: h["end"],
             then_: h["then"],
-            tags: h["tags"]&.then { |v| v.each_with_index.map { |e1, i1| GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "tags"), i1)) } },
-            matrix: GraphqlRbs.fetch(h, "matrix", path).each_with_index.map { |e1, i1| e1&.then { |v1| v1.each_with_index.map { |e2, i2| GraphqlRbs.non_null(e2, GraphqlRbs.path(GraphqlRbs.path(GraphqlRbs.path(path, "matrix"), i1), i2)) } } },
-            grid: h["grid"]&.then { |v| v.map { |e1| e1&.then { |v1| v1.map { |e2| e2&.then { |v2| v2.to_f } } } } },
-            statuses: h["statuses"]&.then { |v| v.each_with_index.map { |e1, i1| Shop::Client::Types::Status.decode(GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "statuses"), i1))) } },
-            dates: GraphqlRbs.fetch(h, "dates", path).each_with_index.map { |e1, i1| GraphqlRbs::Scalars::ISO8601Date.decode(GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "dates"), i1))) },
-            price: h["price"]&.then { |v| GraphqlRbs::Scalars::BigDecimal.decode(v) },
-            meta: h["meta"]&.then { |v| GraphqlRbs::Scalars::Passthrough.decode(v) },
-            ratio: GraphqlRbs.fetch(h, "ratio", path).to_f,
-            time: h["time"]&.then { |v| Shop::Client::ItemQuery::Data_::Time_.from_h(v, GraphqlRbs.path(path, "time")) },
-            related: h["related"]&.then { |v| v.each_with_index.map { |e1, i1| GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "related"), i1)).each_with_index.map { |e2, i2| e2&.then { |v2| Shop::Client::ItemQuery::Data_::Related.from_h(v2, GraphqlRbs.path(GraphqlRbs.path(GraphqlRbs.path(path, "related"), i1), i2)) } } } },
-            status: h["status"]&.then { |v| v.each_with_index.map { |e1, i1| Shop::Client::Types::Status.decode(GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "status"), i1))) } },
+            tags: GraphqlRbs.optional(h, "tags") { |v| GraphqlRbs.list(v) { |e1| GraphqlRbs.non_null(e1) } },
+            matrix: GraphqlRbs.required(h, "matrix") { |v| GraphqlRbs.list(v) { |e1| e1&.then { |v1| GraphqlRbs.list(v1) { |e2| GraphqlRbs.non_null(e2) } } } },
+            grid: GraphqlRbs.optional(h, "grid") { |v| GraphqlRbs.list(v) { |e1| e1&.then { |v1| GraphqlRbs.list(v1) { |e2| e2&.then { |v2| v2.to_f } } } } },
+            statuses: GraphqlRbs.optional(h, "statuses") { |v| GraphqlRbs.list(v) { |e1| Shop::Client::Types::Status.decode(GraphqlRbs.non_null(e1)) } },
+            dates: GraphqlRbs.required(h, "dates") { |v| GraphqlRbs.list(v) { |e1| GraphqlRbs::Scalars::ISO8601Date.decode(GraphqlRbs.non_null(e1)) } },
+            price: GraphqlRbs.optional(h, "price") { |v| GraphqlRbs::Scalars::BigDecimal.decode(v) },
+            meta: GraphqlRbs.optional(h, "meta") { |v| GraphqlRbs::Scalars::Passthrough.decode(v) },
+            ratio: GraphqlRbs.required(h, "ratio") { |v| v.to_f },
+            time: GraphqlRbs.optional(h, "time") { |v| Shop::Client::ItemQuery::Data_::Time_.from_h(v) },
+            related: GraphqlRbs.optional(h, "related") { |v| GraphqlRbs.list(v) { |e1| GraphqlRbs.list(GraphqlRbs.non_null(e1)) { |e2| e2&.then { |v2| Shop::Client::ItemQuery::Data_::Related.from_h(v2) } } } },
+            status: GraphqlRbs.optional(h, "status") { |v| GraphqlRbs.list(v) { |e1| Shop::Client::Types::Status.decode(GraphqlRbs.non_null(e1)) } },
           )
         end
       end
@@ -182,11 +182,11 @@ module Shop
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Items
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Items
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            ratio: GraphqlRbs.fetch(h, "ratio", path).to_f,
+            id: GraphqlRbs.fetch(h, "id"),
+            ratio: GraphqlRbs.required(h, "ratio") { |v| v.to_f },
           )
         end
       end
@@ -205,11 +205,11 @@ module Shop
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> Shop::Client::ItemQuery::Data
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> Shop::Client::ItemQuery::Data
+        def self.from_h(h)
           new(
-            data: Shop::Client::ItemQuery::Data_.from_h(GraphqlRbs.fetch(h, "data", path), GraphqlRbs.path(path, "data")),
-            items: h["items"]&.then { |v| v.each_with_index.map { |e1, i1| Shop::Client::ItemQuery::Items.from_h(GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "items"), i1)), GraphqlRbs.path(GraphqlRbs.path(path, "items"), i1)) } },
+            data: GraphqlRbs.required(h, "data") { |v| Shop::Client::ItemQuery::Data_.from_h(v) },
+            items: GraphqlRbs.optional(h, "items") { |v| GraphqlRbs.list(v) { |e1| Shop::Client::ItemQuery::Items.from_h(GraphqlRbs.non_null(e1)) } },
           )
         end
       end

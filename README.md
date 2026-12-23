@@ -113,7 +113,7 @@ The generated code follows these rules:
   def display_name(user) = "#{user.name} (#{user.id})"
   ```
 
-- Results are frozen value objects with `==`, `to_h`, and pattern matching. `<Operation>::Data.from_h(hash)` builds one from a hash, which is useful in tests. A missing non-null field raises `GraphqlRbs::DecodeError` with its path, such as `actor.owner.name`.
+- Results are frozen value objects with `==`, `to_h`, and pattern matching. `<Operation>::Data.from_h(hash)` builds one from a hash, which is useful in tests. A missing non-null field, or a value a scalar coder rejects, raises `GraphqlRbs::DecodeError` with its path, such as `actor.owner.name`.
 - A nullable variable or input field accepts nil to omit it, or `GraphqlRbs::NULL` to send an explicit `null`.
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this.
 
@@ -172,6 +172,7 @@ bin/setup
 bundle exec rake               # specs and RuboCop
 bundle exec rake typecheck     # regenerates every case under test/typecheck/cases and runs Steep, Sorbet and good.rb
 bundle exec rake real_schema   # downloads GitHub's public schema and checks test/real_schema
+bundle exec ruby benchmark/decode.rb   # times decoding a response; pass other checkouts' lib directories to compare
 ```
 
 Each typecheck case contains:

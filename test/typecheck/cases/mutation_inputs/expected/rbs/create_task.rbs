@@ -13,19 +13,19 @@ module Todo
         attr_reader due: Time?
         attr_reader priority: Todo::Types::Priority
         def initialize: (id: String, title: String, note: String?, due: Time?, priority: Todo::Types::Priority) -> void
-        def self.from_h: (Hash[String, untyped] h, ?String path) -> Todo::CreateTask::CreateTask::Task
+        def self.from_h: (Hash[String, untyped] h) -> Todo::CreateTask::CreateTask::Task
       end
 
       attr_reader task: Todo::CreateTask::CreateTask::Task?
       attr_reader errors: Array[String]
       def initialize: (task: Todo::CreateTask::CreateTask::Task?, errors: Array[String]) -> void
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> Todo::CreateTask::CreateTask
+      def self.from_h: (Hash[String, untyped] h) -> Todo::CreateTask::CreateTask
     end
 
     class Data < GraphqlRbs::Object
       attr_reader create_task: Todo::CreateTask::CreateTask?
       def initialize: (create_task: Todo::CreateTask::CreateTask?) -> void
-      def self.from_h: (Hash[String, untyped] h, ?String path) -> Todo::CreateTask::Data
+      def self.from_h: (Hash[String, untyped] h) -> Todo::CreateTask::Data
     end
 
     class Result < GraphqlRbs::Object

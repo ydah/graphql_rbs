@@ -13,14 +13,20 @@ module GraphqlRbs
   end
 
   class DecodeError < StandardError
-    attr_reader path: String
-    def initialize: (String path) -> void
+    @keys: Array[String | Integer]
+    @reason: String?
+    def self.under: (String | Integer key, StandardError error) -> GraphqlRbs::DecodeError
+    def initialize: (Array[String | Integer] keys, ?String? reason) -> void
+    def path: () -> String
+    def prepend_key: (String | Integer key) -> GraphqlRbs::DecodeError
   end
 
-  class UnknownTypename < StandardError
+  class UnknownTypename < DecodeError
+    def initialize: (String typename) -> void
   end
 
-  class UnknownEnumValue < StandardError
+  class UnknownEnumValue < DecodeError
+    def initialize: (String value) -> void
   end
 
   class Error
@@ -95,7 +101,9 @@ module GraphqlRbs
   def self.variables: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.encode: (untyped value) -> untyped
   def self.map: (untyped value) { (untyped) -> untyped } -> untyped
-  def self.fetch: (Hash[String, untyped] hash, String key, String path) -> untyped
-  def self.non_null: (untyped value, String path) -> untyped
-  def self.path: (String path, String | Integer key) -> String
+  def self.fetch: (Hash[String, untyped] hash, String key) -> untyped
+  def self.non_null: (untyped value) -> untyped
+  def self.required: (Hash[String, untyped] hash, String key) { (untyped) -> untyped } -> untyped
+  def self.optional: (Hash[String, untyped] hash, String key) { (untyped) -> untyped } -> untyped
+  def self.list: (untyped values) { (untyped) -> untyped } -> untyped
 end

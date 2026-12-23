@@ -40,11 +40,54 @@ RSpec.describe GraphqlRbs do
     end
   end
 
-  describe ".fetch" do
-    it "raises DecodeError with the response path for a missing non-null field" do
-      expect { described_class.fetch({ "name" => nil }, "name", "actor.owner") }
-        .to raise_error(GraphqlRbs::DecodeError, /actor\.owner\.name/) { |e| expect(e.path).to eq("actor.owner.name") }
-      expect(described_class.fetch({ "name" => false }, "name", "")).to be(false)
+  describe "decoding" do
+    def decode(hash, &)
+      GraphqlRbs.required(hash, "actor") do |actor|
+        GraphqlRbs.required(actor, "owners") do |owners|
+          GraphqlRbs.list(owners) { |owner| GraphqlRbs.optional(owner, "at", &) }
+        end
+      end
+    end
+
+    def error(hash, &)
+      decode(hash, &)
+    rescue GraphqlRbs::DecodeError => e
+      e
+    end
+
+    it "returns the decoded values, with nil only for nullable fields" do
+      owners = [{ "at" => 1 }, {}, { "at" => false }]
+      expect(decode({ "actor" => { "owners" => owners } }, &:to_s)).to eq(["1", nil, "false"])
+    end
+
+    it "raises DecodeError with the response path for a missing non-null value" do
+      expect([error({}).path, error({ "actor" => {} }).path]).to eq(["actor", "actor.owners"])
+      missing = error({ "actor" => { "owners" => [{}, { "at" => [1, nil] }] } }) do |v|
+        GraphqlRbs.list(v) { |e| GraphqlRbs.non_null(e) }
+      end
+      expect(missing.message).to eq("missing value for non-null field at actor.owners.1.at.1")
+    end
+
+    it "raises DecodeError with the path and the cause when a coder rejects a value" do
+      invalid = error({ "actor" => { "owners" => [{ "at" => "x" }] } }) do |v|
+        GraphqlRbs::Scalars::ISO8601Time.decode(v)
+      end
+      expect(invalid.message).to match(/\Ainvalid value at actor\.owners\.0\.at: .*"x"/)
+      expect(invalid.cause).to be_an(ArgumentError)
+    end
+
+    it "raises DecodeError when the response has another shape" do
+      expect(error({ "actor" => { "owners" => 1 } }).path).to eq("actor.owners")
+      expect(error({ "actor" => { "owners" => [1] } }).path).to eq("actor.owners.0")
+    end
+
+    it "keeps the class of unknown type and enum errors and adds the path" do
+      hash = { "actor" => { "owners" => [{ "at" => "X" }] } }
+      typename = error(hash) { |v| raise GraphqlRbs::UnknownTypename, v.inspect }
+      enum = error(hash) { |v| raise GraphqlRbs::UnknownEnumValue, "Role: #{v}" }
+      expect([typename.class, typename.message]).to eq([GraphqlRbs::UnknownTypename, 'actor.owners.0.at: "X"'])
+      expect([enum.class, enum.message]).to eq([GraphqlRbs::UnknownEnumValue, "actor.owners.0.at: Role: X"])
+      expect(GraphqlRbs::UnknownEnumValue.new("Role: X").message).to eq("Role: X")
     end
   end
 

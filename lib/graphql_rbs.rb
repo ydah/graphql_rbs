@@ -41,20 +41,54 @@ module GraphqlRbs
     end
   end
 
-  #: (Hash[String, untyped] hash, String key, String path) -> untyped
-  def self.fetch(hash, key, path)
-    non_null(hash[key], path(path, key))
-  end
-
-  #: (untyped value, String path) -> untyped
-  def self.non_null(value, path)
-    raise DecodeError, path if value.nil?
+  #: (Hash[String, untyped] hash, String key) -> untyped
+  def self.fetch(hash, key)
+    value = hash[key]
+    raise DecodeError, [key] if value.nil?
 
     value
   end
 
-  #: (String path, String | Integer key) -> String
-  def self.path(path, key)
-    path.empty? ? key.to_s : "#{path}.#{key}"
+  #: (untyped value) -> untyped
+  def self.non_null(value)
+    raise DecodeError, [] if value.nil?
+
+    value
+  end
+
+  # The helpers below learn the position of a value only when decoding it fails: each one puts its key or index in
+  # front of the error's path on the way up, so a response that decodes costs no path strings.
+
+  #: (Hash[String, untyped] hash, String key) { (untyped) -> untyped } -> untyped
+  def self.required(hash, key, &)
+    value = fetch(hash, key)
+    begin
+      yield value
+    rescue StandardError => e
+      raise DecodeError.under(key, e)
+    end
+  end
+
+  #: (Hash[String, untyped] hash, String key) { (untyped) -> untyped } -> untyped
+  def self.optional(hash, key, &)
+    value = hash[key]
+    return if value.nil?
+
+    begin
+      yield value
+    rescue StandardError => e
+      raise DecodeError.under(key, e)
+    end
+  end
+
+  #: (untyped values) { (untyped) -> untyped } -> untyped
+  def self.list(values, &)
+    index = -1
+    values.map do |value|
+      index += 1
+      yield value
+    rescue StandardError => e
+      raise DecodeError.under(index, e)
+    end
   end
 end

@@ -55,17 +55,55 @@ module GraphqlRbs
     end
   end
 
+  # A response value that does not fit the generated types. The path is the value's position in the response.
   class DecodeError < StandardError
-    #: String
-    attr_reader :path
+    # Adds one step to the path of an error raised while decoding the value at key. Anything else that was raised, by
+    # a scalar coder for example, becomes a DecodeError whose cause is the original error.
+    #: (String | Integer key, StandardError error) -> GraphqlRbs::DecodeError
+    def self.under(key, error)
+      error = new([], error.message) unless error.is_a?(DecodeError)
+      error.prepend_key(key)
+    end
 
-    #: (String path) -> void
-    def initialize(path)
-      @path = path
-      super("missing value for non-null field at #{path}")
+    #: (Array[String | Integer] keys, ?String? reason) -> void
+    def initialize(keys, reason = nil)
+      @keys = keys
+      @reason = reason
+      super()
+    end
+
+    #: -> String
+    def path = @keys.join(".")
+
+    #: -> String
+    def to_s
+      @reason ? "invalid value at #{path}: #{@reason}" : "missing value for non-null field at #{path}"
+    end
+
+    #: (String | Integer key) -> GraphqlRbs::DecodeError
+    def prepend_key(key)
+      @keys = [key, *@keys]
+      self
     end
   end
 
-  class UnknownTypename < StandardError; end
-  class UnknownEnumValue < StandardError; end
+  class UnknownTypename < DecodeError
+    #: (String typename) -> void
+    def initialize(typename)
+      super([], typename)
+    end
+
+    #: -> String
+    def to_s = "#{path}: #{@reason}"
+  end
+
+  class UnknownEnumValue < DecodeError
+    #: (String value) -> void
+    def initialize(value)
+      super([], value)
+    end
+
+    #: -> String
+    def to_s = path.empty? ? @reason.to_s : "#{path}: #{@reason}"
+  end
 end

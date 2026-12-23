@@ -97,12 +97,12 @@ module GitHubClient
             freeze
           end
 
-          #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::User::BestFriend
-          def self.from_h(h, path = "")
+          #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::User::BestFriend
+          def self.from_h(h)
             new(
-              id: GraphqlRbs.fetch(h, "id", path),
-              login: GraphqlRbs.fetch(h, "login", path),
-              name: GraphqlRbs.fetch(h, "name", path),
+              id: GraphqlRbs.fetch(h, "id"),
+              login: GraphqlRbs.fetch(h, "login"),
+              name: GraphqlRbs.fetch(h, "name"),
             )
           end
         end
@@ -136,14 +136,14 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::User
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::User
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            login: GraphqlRbs.fetch(h, "login", path),
-            best_friend: h["bestFriend"]&.then { |v| GitHubClient::NodeQuery::Node::User::BestFriend.from_h(v, GraphqlRbs.path(path, "bestFriend")) },
-            name: GraphqlRbs.fetch(h, "name", path),
-            handle: GraphqlRbs.fetch(h, "handle", path),
+            id: GraphqlRbs.fetch(h, "id"),
+            login: GraphqlRbs.fetch(h, "login"),
+            best_friend: GraphqlRbs.optional(h, "bestFriend") { |v| GitHubClient::NodeQuery::Node::User::BestFriend.from_h(v) },
+            name: GraphqlRbs.fetch(h, "name"),
+            handle: GraphqlRbs.fetch(h, "handle"),
           )
         end
       end
@@ -167,11 +167,11 @@ module GitHubClient
             freeze
           end
 
-          #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::Org::Members
-          def self.from_h(h, path = "")
+          #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org::Members
+          def self.from_h(h)
             new(
-              id: GraphqlRbs.fetch(h, "id", path),
-              login: GraphqlRbs.fetch(h, "login", path),
+              id: GraphqlRbs.fetch(h, "id"),
+              login: GraphqlRbs.fetch(h, "login"),
             )
           end
         end
@@ -193,12 +193,12 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::Org
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
+            id: GraphqlRbs.fetch(h, "id"),
             org_name: h["orgName"],
-            members: GraphqlRbs.fetch(h, "members", path).each_with_index.map { |e1, i1| GitHubClient::NodeQuery::Node::Org::Members.from_h(GraphqlRbs.non_null(e1, GraphqlRbs.path(GraphqlRbs.path(path, "members"), i1)), GraphqlRbs.path(GraphqlRbs.path(path, "members"), i1)) },
+            members: GraphqlRbs.required(h, "members") { |v| GraphqlRbs.list(v) { |e1| GitHubClient::NodeQuery::Node::Org::Members.from_h(GraphqlRbs.non_null(e1)) } },
           )
         end
       end
@@ -213,20 +213,20 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Node::Other
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Other
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
+            id: GraphqlRbs.fetch(h, "id"),
           )
         end
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)
+      def self.from_h(h)
         case h["__typename"]
-        when "User" then GitHubClient::NodeQuery::Node::User.from_h(h, path)
-        when "Org" then GitHubClient::NodeQuery::Node::Org.from_h(h, path)
-        else GitHubClient::NodeQuery::Node::Other.from_h(h, path)
+        when "User" then GitHubClient::NodeQuery::Node::User.from_h(h)
+        when "Org" then GitHubClient::NodeQuery::Node::Org.from_h(h)
+        else GitHubClient::NodeQuery::Node::Other.from_h(h)
         end
       end
     end
@@ -246,8 +246,8 @@ module GitHubClient
             freeze
           end
 
-          #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Nodes::Repo::Owner
-          def self.from_h(h, path = "")
+          #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Nodes::Repo::Owner
+          def self.from_h(h)
             new(
               name: h["name"],
             )
@@ -271,12 +271,12 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Nodes::Repo
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Nodes::Repo
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            title: GraphqlRbs.fetch(h, "title", path),
-            owner: GitHubClient::NodeQuery::Nodes::Repo::Owner.from_h(GraphqlRbs.fetch(h, "owner", path), GraphqlRbs.path(path, "owner")),
+            id: GraphqlRbs.fetch(h, "id"),
+            title: GraphqlRbs.fetch(h, "title"),
+            owner: GraphqlRbs.required(h, "owner") { |v| GitHubClient::NodeQuery::Nodes::Repo::Owner.from_h(v) },
           )
         end
       end
@@ -291,19 +291,19 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Nodes::Other
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Nodes::Other
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
+            id: GraphqlRbs.fetch(h, "id"),
           )
         end
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> (GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> (GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)
+      def self.from_h(h)
         case h["__typename"]
-        when "Repo" then GitHubClient::NodeQuery::Nodes::Repo.from_h(h, path)
-        else GitHubClient::NodeQuery::Nodes::Other.from_h(h, path)
+        when "Repo" then GitHubClient::NodeQuery::Nodes::Repo.from_h(h)
+        else GitHubClient::NodeQuery::Nodes::Other.from_h(h)
         end
       end
     end
@@ -338,12 +338,12 @@ module GitHubClient
           freeze
         end
 
-        #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Me::BestFriend
-        def self.from_h(h, path = "")
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Me::BestFriend
+        def self.from_h(h)
           new(
-            id: GraphqlRbs.fetch(h, "id", path),
-            login: GraphqlRbs.fetch(h, "login", path),
-            name: GraphqlRbs.fetch(h, "name", path),
+            id: GraphqlRbs.fetch(h, "id"),
+            login: GraphqlRbs.fetch(h, "login"),
+            name: GraphqlRbs.fetch(h, "name"),
           )
         end
       end
@@ -373,13 +373,13 @@ module GitHubClient
         freeze
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Me
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Me
+      def self.from_h(h)
         new(
-          id: GraphqlRbs.fetch(h, "id", path),
-          login: GraphqlRbs.fetch(h, "login", path),
-          best_friend: h["bestFriend"]&.then { |v| GitHubClient::NodeQuery::Me::BestFriend.from_h(v, GraphqlRbs.path(path, "bestFriend")) },
-          name: GraphqlRbs.fetch(h, "name", path),
+          id: GraphqlRbs.fetch(h, "id"),
+          login: GraphqlRbs.fetch(h, "login"),
+          best_friend: GraphqlRbs.optional(h, "bestFriend") { |v| GitHubClient::NodeQuery::Me::BestFriend.from_h(v) },
+          name: GraphqlRbs.fetch(h, "name"),
         )
       end
     end
@@ -402,12 +402,12 @@ module GitHubClient
         freeze
       end
 
-      #: (Hash[String, untyped] h, ?String path) -> GitHubClient::NodeQuery::Data
-      def self.from_h(h, path = "")
+      #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Data
+      def self.from_h(h)
         new(
-          node: h["node"]&.then { |v| GitHubClient::NodeQuery::Node.from_h(v, GraphqlRbs.path(path, "node")) },
-          nodes: GraphqlRbs.fetch(h, "nodes", path).each_with_index.map { |e1, i1| e1&.then { |v1| GitHubClient::NodeQuery::Nodes.from_h(v1, GraphqlRbs.path(GraphqlRbs.path(path, "nodes"), i1)) } },
-          me: GitHubClient::NodeQuery::Me.from_h(GraphqlRbs.fetch(h, "me", path), GraphqlRbs.path(path, "me")),
+          node: GraphqlRbs.optional(h, "node") { |v| GitHubClient::NodeQuery::Node.from_h(v) },
+          nodes: GraphqlRbs.required(h, "nodes") { |v| GraphqlRbs.list(v) { |e1| e1&.then { |v1| GitHubClient::NodeQuery::Nodes.from_h(v1) } } },
+          me: GraphqlRbs.required(h, "me") { |v| GitHubClient::NodeQuery::Me.from_h(v) },
         )
       end
     end

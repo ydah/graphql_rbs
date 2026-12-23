@@ -24,16 +24,28 @@ module GraphqlRbs
   end
 
   class DecodeError < StandardError
+    sig { params(key: T.any(String, Integer), error: StandardError).returns(GraphqlRbs::DecodeError) }
+    def self.under(key, error); end
+
+    sig { params(keys: T::Array[T.any(String, Integer)], reason: T.nilable(String)).void }
+    def initialize(keys, reason = nil); end
+
     sig { returns(String) }
     def path; end
 
-    sig { params(path: String).void }
-    def initialize(path); end
+    sig { params(key: T.any(String, Integer)).returns(GraphqlRbs::DecodeError) }
+    def prepend_key(key); end
   end
 
-  class UnknownTypename < StandardError; end
+  class UnknownTypename < DecodeError
+    sig { params(typename: String).void }
+    def initialize(typename); end
+  end
 
-  class UnknownEnumValue < StandardError; end
+  class UnknownEnumValue < DecodeError
+    sig { params(value: String).void }
+    def initialize(value); end
+  end
 
   class Error
     sig { returns(String) }
@@ -165,12 +177,24 @@ module GraphqlRbs
   sig { params(value: T.untyped, block: T.proc.params(arg0: T.untyped).returns(T.untyped)).returns(T.untyped) }
   def self.map(value, &block); end
 
-  sig { params(hash: T::Hash[String, T.untyped], key: String, path: String).returns(T.untyped) }
-  def self.fetch(hash, key, path); end
+  sig { params(hash: T::Hash[String, T.untyped], key: String).returns(T.untyped) }
+  def self.fetch(hash, key); end
 
-  sig { params(value: T.untyped, path: String).returns(T.untyped) }
-  def self.non_null(value, path); end
+  sig { params(value: T.untyped).returns(T.untyped) }
+  def self.non_null(value); end
 
-  sig { params(path: String, key: T.any(String, Integer)).returns(String) }
-  def self.path(path, key); end
+  sig do
+    params(hash: T::Hash[String, T.untyped], key: String, block: T.proc.params(arg0: T.untyped).returns(T.untyped))
+      .returns(T.untyped)
+  end
+  def self.required(hash, key, &block); end
+
+  sig do
+    params(hash: T::Hash[String, T.untyped], key: String, block: T.proc.params(arg0: T.untyped).returns(T.untyped))
+      .returns(T.untyped)
+  end
+  def self.optional(hash, key, &block); end
+
+  sig { params(values: T.untyped, block: T.proc.params(arg0: T.untyped).returns(T.untyped)).returns(T.untyped) }
+  def self.list(values, &block); end
 end

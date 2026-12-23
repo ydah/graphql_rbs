@@ -82,6 +82,8 @@ module GraphqlRbs
 
   class EventStream
     @buffer: String
+    @first_line: bool
+    @after_cr: bool
     @event: String?
     @data: Array[String]
     def initialize: () -> void
@@ -89,6 +91,8 @@ module GraphqlRbs
 
     private
 
+    def with_lf: (String chunk) -> String
+    def end_line: (String line) { (String, String) -> void } -> void
     def field: (String line) -> void
   end
 

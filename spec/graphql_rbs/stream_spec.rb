@@ -41,6 +41,20 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
     end
   end
 
+  it "reads events the same way however lines end and chunks are cut" do
+    lines = ["\uFEFFevent: a", "data: é", "data: 2", "", ": ping", "", "data:x", "", "event: complete", "", ""]
+    expected = [%W[a é\n2], %w[message x], ["complete", ""]]
+    ["\n", "\r\n", "\r"].each do |ending|
+      body = lines.join(ending).b
+      [1, 2, 3, 7, body.size].each do |size|
+        reader = GraphqlRbs::EventStream.new
+        events = []
+        body.scan(/.{1,#{size}}/mn) { |chunk| reader.feed(chunk) { |*event| events << event } }
+        expect(events).to eq(expected), "ending #{ending.inspect}, size #{size}: #{events.inspect}"
+      end
+    end
+  end
+
   it "raises when the connection ends before the operation completes" do
     serve(sse, "event: next\ndata: {\"data\":{}}\n\n") do |client, _|
       expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /stream of S/)

@@ -7,6 +7,8 @@ module GraphqlRbs
     #: -> void
     def initialize
       @buffer = "".b #: String
+      @first_line = true #: bool
+      @after_cr = false #: bool
       @event = nil #: String?
       @data = [] #: Array[String]
     end
@@ -16,25 +18,37 @@ module GraphqlRbs
     #: (String chunk) { (String, String) -> void } -> void
     def feed(chunk, &block)
       # Only the new chunk is searched, so that the time for a large event grows with its size and not its square.
-      *lines, rest = chunk.b.split("\n", -1)
+      *lines, rest = with_lf(chunk.b).split("\n", -1)
       @buffer << (lines.first || rest.to_s)
       return if lines.empty?
 
       lines[0] = @buffer
       @buffer = +rest.to_s
-      lines.each do |line|
-        line = line.delete_suffix("\r").force_encoding(Encoding::UTF_8)
-        next field(line) unless line.empty?
-
-        event = @event || ("message" unless @data.empty?)
-        data = @data.join("\n")
-        @event = nil
-        @data = []
-        block.call(event, data) if event
-      end
+      lines.each { |line| end_line(line.force_encoding(Encoding::UTF_8), &block) }
     end
 
     private
+
+    # A line may end with CRLF, LF or CR. The LF of a CRLF can come with the next chunk.
+    #: (String chunk) -> String
+    def with_lf(chunk)
+      chunk = chunk.delete_prefix("\n") if @after_cr
+      @after_cr = chunk.end_with?("\r")
+      chunk.include?("\r") ? chunk.gsub(/\r\n?/n, "\n") : chunk
+    end
+
+    #: (String line) { (String, String) -> void } -> void
+    def end_line(line, &block)
+      line = line.delete_prefix("\uFEFF") if @first_line
+      @first_line = false
+      return field(line) unless line.empty?
+
+      event = @event || ("message" unless @data.empty?)
+      data = @data.join("\n")
+      @event = nil
+      @data = []
+      block.call(event, data) if event
+    end
 
     # Comments, which start with a colon, and the id and retry fields are of no use here.
     #: (String line) -> void

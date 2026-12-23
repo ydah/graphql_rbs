@@ -236,8 +236,11 @@ module GraphqlRbs
   sig { params(value: T.untyped).returns(T.untyped) }
   def self.encode(value); end
 
-  sig { params(value: T.untyped, block: T.proc.params(arg0: T.untyped).returns(T.untyped)).returns(T.untyped) }
-  def self.map(value, &block); end
+  sig do
+    params(value: T.untyped, depth: Integer, block: T.proc.params(arg0: T.untyped).returns(T.untyped))
+      .returns(T.untyped)
+  end
+  def self.map(value, depth = 0, &block); end
 
   sig { params(hash: T::Hash[String, T.untyped], key: String).returns(T.untyped) }
   def self.fetch(hash, key); end

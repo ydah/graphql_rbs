@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- A variable whose scalar is an array in Ruby, such as a range sent as `"1..2"`, is encoded as a whole. The coder used to receive each element
 - `OPERATION_NAME` is the name written in the document. An operation such as `query getUser` was sent as `GetUser`, which servers reject
 - Fields are nullable when a selection under `@include` or `@skip` is merged with one that is always present. Decoding such a response raised `DecodeError`. A fragment whose object can appear without the fragment's fields is now an error
 - A fragment can spread, in a nested selection, a fragment that sorts after it. Loading the generated code raised `NameError`

@@ -80,8 +80,14 @@ module GraphqlRbs
 
       def encode(type, expr)
         leaf = type
-        leaf = leaf.of until leaf.is_a?(IR::Named)
-        leaf.kind == :scalar ? "GraphqlRbs.map(#{expr}) { |v| #{leaf.const}.encode(v) }" : expr
+        depth = 0
+        until leaf.is_a?(IR::Named)
+          depth += 1 if leaf.is_a?(IR::List)
+          leaf = leaf.of
+        end
+        return expr unless leaf.kind == :scalar
+
+        "GraphqlRbs.map(#{[expr, *(depth if depth.positive?)].join(", ")}) { |v| #{leaf.const}.encode(v) }"
       end
 
       def fragment(node)

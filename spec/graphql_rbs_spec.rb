@@ -34,8 +34,8 @@ RSpec.describe GraphqlRbs do
   end
 
   describe ".map" do
-    it "applies the block through lists and leaves nil and NULL alone" do
-      expect(described_class.map([1, [2, nil]], &:to_s)).to eq(["1", ["2", nil]])
+    it "applies the block to the scalars of nested lists and leaves nil and NULL alone" do
+      expect(described_class.map([[1, nil], nil], 2, &:to_s)).to eq([["1", nil], nil])
       expect(described_class.map(GraphqlRbs::NULL, &:to_s)).to be(GraphqlRbs::NULL)
     end
   end

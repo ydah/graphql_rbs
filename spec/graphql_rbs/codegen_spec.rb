@@ -39,6 +39,26 @@ RSpec.describe GraphqlRbs::Codegen do
 
   let(:config) { project(@dir, { "user.graphql" => query }, schema) }
 
+  it "gives a coder the whole value of a scalar that is an array in Ruby" do
+    stub_const("RangeCoder", Module.new { def self.encode(value) = value.join("..") })
+    ranges = <<~GRAPHQL
+      scalar Range
+      input Filter { within: [Range!] }
+      type Query { count(at: Range!, any: [[Range]], filter: Filter): Int }
+    GRAPHQL
+    count = "query Count($at: Range!, $any: [[Range]], $filter: Filter) { count(at: $at, any: $any, filter: $filter) }"
+    config = project(@dir, { "count.graphql" => count }, ranges,
+                     "namespace" => "RangeApi",
+                     "scalars" => { "Range" => { "coder" => "RangeCoder", "type" => "Array[Integer]" } })
+    expect(cli("generate", "-c", config).first).to eq(0)
+    require File.join(@dir, "gen/index")
+    client = Class.new(GraphqlRbs::Client) { def post(_document, _name, variables) = { "extensions" => variables } }.new
+    filter = RangeApi::Types::Filter.new(within: [[5, 6]])
+    sent = RangeApi::Count.execute(client, at: [1, 2], any: [[[3, 4], nil], nil], filter:).extensions
+    expect(JSON.parse(JSON.generate(sent)))
+      .to eq({ "at" => "1..2", "any" => [["3..4", nil], nil], "filter" => { "within" => ["5..6"] } })
+  end
+
   describe "check" do
     it "exits 0 when the generated files are current and 1 with a diff when they are not" do
       expect(cli("generate", "-c", config).first).to eq(0)

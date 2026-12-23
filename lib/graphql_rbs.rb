@@ -34,13 +34,12 @@ module GraphqlRbs
     end
   end
 
-  #: (untyped value) { (untyped) -> untyped } -> untyped
-  def self.map(value, &block)
-    case value
-    when nil, Null then value
-    when Array then value.map { |v| map(v, &block) }
-    else yield value
-    end
+  # Yields the scalars in lists nested depth levels deep. An array below that is the value of a scalar.
+  #: (untyped value, ?Integer depth) { (untyped) -> untyped } -> untyped
+  def self.map(value, depth = 0, &block)
+    return value if value.nil? || value.is_a?(Null)
+
+    depth.zero? ? yield(value) : value.map { |v| map(v, depth - 1, &block) }
   end
 
   #: (Hash[String, untyped] hash, String key) -> untyped

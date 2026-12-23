@@ -171,7 +171,7 @@ module GraphqlRbs
 
   def self.variables: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.encode: (untyped value) -> untyped
-  def self.map: (untyped value) { (untyped) -> untyped } -> untyped
+  def self.map: (untyped value, ?Integer depth) { (untyped) -> untyped } -> untyped
   def self.fetch: (Hash[String, untyped] hash, String key) -> untyped
   def self.non_null: (untyped value) -> untyped
   def self.required: (Hash[String, untyped] hash, String key) { (untyped) -> untyped } -> untyped

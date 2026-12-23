@@ -135,6 +135,26 @@ module GraphqlRbs
     def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil), keep_alive: nil); end
   end
 
+  module Testing
+    class StubClient < Client
+      sig { void }
+      def initialize; end
+
+      sig do
+        params(
+          operation: T.untyped,
+          data: T.nilable(T::Hash[T.untyped, T.untyped]),
+          errors: T.nilable(T::Array[T::Hash[T.untyped, T.untyped]]),
+          extensions: T.nilable(T::Hash[T.untyped, T.untyped])
+        ).void
+      end
+      def stub(operation, data: nil, errors: nil, extensions: nil); end
+
+      sig { params(operation: T.untyped).returns(T::Array[T::Hash[String, T.untyped]]) }
+      def calls(operation); end
+    end
+  end
+
   module Scalars
     class ISO8601Time
       sig { params(value: String).returns(Time) }

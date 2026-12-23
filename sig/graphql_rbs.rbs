@@ -84,6 +84,19 @@ module GraphqlRbs
     def parse: (Integer status, String body) -> Hash[String, untyped]
   end
 
+  module Testing
+    class StubClient < Client
+      @responses: Hash[String, Hash[String, untyped]]
+      @calls: Hash[String, Array[Hash[String, untyped]]]
+      def initialize: () -> void
+      def stub: (
+        untyped operation, ?data: Hash[untyped, untyped]?, ?errors: Array[Hash[untyped, untyped]]?,
+        ?extensions: Hash[untyped, untyped]?
+      ) -> void
+      def calls: (untyped operation) -> Array[Hash[String, untyped]]
+    end
+  end
+
   module Scalars
     class ISO8601Time
       def self.decode: (String value) -> Time

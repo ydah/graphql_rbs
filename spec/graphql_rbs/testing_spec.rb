@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+require "graphql_rbs/testing"
+
+RSpec.describe GraphqlRbs::Testing::StubClient do
+  let(:operation) do
+    data_class = Class.new do
+      def self.from_h(hash) = GraphqlRbs.fetch(hash, "name")
+    end
+    Module.new do
+      const_set(:DOCUMENT, "query getUser { name }")
+      const_set(:Data, data_class)
+    end
+  end
+  let(:client) { described_class.new }
+
+  def post(variables = {}) = client.post(operation::DOCUMENT, "getUser", variables)
+
+  it "answers with the last registered response and records the variables" do
+    client.stub(operation, data: { name: "a" })
+    client.stub(operation, data: { name: "b" }, errors: [{ message: "partial" }], extensions: { cost: 1 })
+    expect(client.calls(operation)).to eq([])
+    expect(post({ "id" => "1" })).to eq({ "data" => { "name" => "b" }, "errors" => [{ "message" => "partial" }],
+                                          "extensions" => { "cost" => 1 } })
+    post({ "id" => "2" })
+    expect(client.calls(operation)).to eq([{ "id" => "1" }, { "id" => "2" }])
+  end
+
+  it "rejects data the operation cannot decode, and calls that have no response" do
+    expect { client.stub(operation, data: { nom: "a" }) }.to raise_error(GraphqlRbs::DecodeError, /at name/)
+    expect { post }.to raise_error(ArgumentError, "no response is stubbed for getUser")
+  end
+end

@@ -3,6 +3,7 @@
 ### Added
 
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
+- `GraphqlRbs::Testing::StubClient` answers operations with registered responses in tests
 
 ### Changed
 
@@ -12,6 +13,13 @@
 
 ### Fixed
 
+- `OPERATION_NAME` is the name written in the document. An operation such as `query getUser` was sent as `GetUser`, which servers reject
+- Fields are nullable when a selection under `@include` or `@skip` is merged with one that is always present. Decoding such a response raised `DecodeError`. A fragment whose object can appear without the fragment's fields is now an error
+- A fragment can spread, in a nested selection, a fragment that sorts after it. Loading the generated code raised `NameError`
+- `__typename @include(...)` in the operation no longer keeps the generator from adding the unconditional `__typename` it decodes by
+- Selections that the GraphQL spec forbids but graphql-ruby only warns about are errors
+- Operations, fragments, enums, inputs and enum values named like `String` or `Time` get a trailing underscore, so the generated code type-checks
+- `# steep:ignore` appears only where Steep needs it
 - `GraphqlRbs::HTTP` connects to IPv6 literal URLs such as `http://[::1]/graphql`
 - `graphql-rbs` reads its files as UTF-8 when the locale's encoding is not UTF-8
 

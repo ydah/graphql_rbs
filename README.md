@@ -119,6 +119,22 @@ The generated code follows these rules:
 
 `GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`. When you need retries or another transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
 
+### 4. Test code that calls an operation
+
+`GraphqlRbs::Testing::StubClient` answers with the responses you register:
+
+```ruby
+require "graphql_rbs/testing"
+
+client = GraphqlRbs::Testing::StubClient.new
+client.stub(GitHubClient::ActorQuery, data: { actor: { __typename: "Bot", id: "1", name: "ci", owner: nil } })
+
+GitHubClient::ActorQuery.execute(client, id: "1").data!.actor
+client.calls(GitHubClient::ActorQuery) # => [{ "id" => "1" }]
+```
+
+`stub` also takes `errors:` and `extensions:`. It raises `GraphqlRbs::DecodeError` when the operation cannot decode the data, so a fixture that no longer matches the operation fails where it is written. Calling an operation without a response raises an `ArgumentError`.
+
 ## Type checking
 
 ### Sorbet
@@ -162,7 +178,7 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 - Queries and mutations only. Subscriptions, `@defer`, `@stream`, and file uploads are not supported.
 - Every operation must have a name.
 - Sorbet types come from RBS comments only. Generating RBI files is planned for v0.2.
-- Generated files are loaded through `index.rb`. Zeitwerk naming, a Railtie, and a stub client are planned for v0.2.
+- Generated files are loaded through `index.rb`. Zeitwerk naming and a Railtie are planned for v0.2.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.
 
 ## Development

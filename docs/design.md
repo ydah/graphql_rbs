@@ -339,7 +339,7 @@ Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`
 ## 12. テストの支援
 
 - `<操作>::Data.from_h(hash)`：Hash から結果のオブジェクトを作る。テストの準備データに使える。null を許さないフィールドが欠けていれば DecodeError になるので、準備データの誤りに気づける
-- `GraphqlRbs::Testing::StubClient`（v0.2）：操作名ごとに応答を登録する `Client`。登録した応答も `from_h` で解釈できるかを確かめる
+- `GraphqlRbs::Testing::StubClient`：操作のクラスごとに応答を登録する `Client`。`require "graphql_rbs/testing"` で読み込む。登録した応答が `from_h` で解釈できるかを、登録のときに確かめる。`calls(操作)` は、送られた変数を呼び出しの順に返す
 
 選択セットから準備データを自動で作る機能は、graph_weaver が持っている[7]。本 Gem では v0.3 以降で検討する。
 

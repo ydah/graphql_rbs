@@ -9,7 +9,7 @@ module GraphqlRbs
         Usage:
           graphql-rbs generate [-c graphql_rbs.yml]
           graphql-rbs check [-c graphql_rbs.yml]
-          graphql-rbs schema fetch URL -o schema.json [-H "Name: value"]...
+          graphql-rbs schema fetch URL [-o schema.json] [-c graphql_rbs.yml] [-H "Name: value"]...
       TEXT
 
       def initialize(out: $stdout, err: $stderr)
@@ -72,10 +72,18 @@ module GraphqlRbs
       end
 
       def fetch(url, options)
-        raise Error, "schema fetch needs -o PATH" unless options[:output]
-
-        File.write(options[:output], SchemaLoader.fetch(url, options[:headers]))
+        path = options[:output] || configured_schema(options[:config])
+        File.write(path, SchemaLoader.fetch(url, options[:headers]))
         0
+      end
+
+      def configured_schema(config_path)
+        raise Error, "schema fetch needs -o PATH or a config file" unless File.exist?(config_path)
+
+        config = Config.load(config_path)
+        return File.join(config.root, config.schema) if config.schema.end_with?(".json")
+
+        raise Error, "schema fetch writes JSON, but #{config_path} names #{config.schema}; pass -o PATH"
       end
     end
   end

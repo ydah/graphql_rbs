@@ -4,6 +4,8 @@
 
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
 - `GraphqlRbs::Testing::StubClient` answers operations with registered responses in tests
+- Rake tasks `graphql_rbs:generate`, `graphql_rbs:check` and `graphql_rbs:schema:fetch`, added to Rails apps by a Railtie
+- `graphql-rbs schema fetch` without `-o` writes to the schema file named in the config
 
 ### Changed
 

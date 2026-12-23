@@ -68,6 +68,18 @@ bundle exec graphql-rbs schema fetch https://api.github.com/graphql -o schema/gi
 
 `generate` validates every operation against the schema and reports errors as `file:line:column: message`. The output is deterministic: the same inputs always produce the same bytes.
 
+Without `-o`, `schema fetch` writes to the `schema` file named in the config, which must end in `.json`.
+
+In a Rails app the codegen gem adds the same commands as Rake tasks. Elsewhere, put `require "graphql_rbs/codegen/tasks"` in the Rakefile.
+
+```sh
+bin/rails graphql_rbs:generate
+bin/rails graphql_rbs:check
+bin/rails "graphql_rbs:schema:fetch[https://api.github.com/graphql]" HEADER="Authorization: bearer $GITHUB_TOKEN"
+```
+
+Set `CONFIG` to use a config file other than `graphql_rbs.yml`.
+
 ### 3. Call the generated code
 
 Load the generated code through its `index.rb`:
@@ -178,7 +190,7 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 - Queries and mutations only. Subscriptions, `@defer`, `@stream`, and file uploads are not supported.
 - Every operation must have a name.
 - Sorbet types come from RBS comments only. Generating RBI files is planned for v0.2.
-- Generated files are loaded through `index.rb`. Zeitwerk naming and a Railtie are planned for v0.2.
+- Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.
 
 ## Development

@@ -37,6 +37,11 @@ Metrics/BlockLength:
   Exclude:
     - "spec/**/*"
 
+# Bundler.require looks for a file named like the gem.
+Naming/FileName:
+  Exclude:
+    - "lib/graphql_rbs-codegen.rb"
+
 Naming/MethodParameterName:
   AllowedNames: [op, io, id, to, by, on, in, at]
 

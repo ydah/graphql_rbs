@@ -332,9 +332,9 @@ persisted_documents: false # true で、文書の SHA-256 と本文の対応表�
 
 生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Zeitwerk の命名規則に合わせる手間を省くため、v0.1 ではこの方式で読み込んでもらう。
 
-## 11. Rails との統合（v0.2）
+## 11. Rails との統合
 
-Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`graphql_rbs:schema:fetch` を提供する。生成物を app/ の下に置き、Zeitwerk で読み込む構成は、要望を見て v0.2 以降で検討する。
+Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`graphql_rbs:schema:fetch` を提供する。Bundler.require が読む `graphql_rbs-codegen.rb` は Railtie だけを読み込む。生成ツールの本体（graphql と rbs）は、タスクを実行するまで読み込まない。Rails を使わないプロジェクトでは、Rakefile で `graphql_rbs/codegen/tasks` を読み込む。生成物を app/ の下に置き、Zeitwerk で読み込む構成は、要望を見て v0.2 以降で検討する。
 
 ## 12. テストの支援
 

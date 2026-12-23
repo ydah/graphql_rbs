@@ -18,7 +18,8 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/master/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/graphql_rbs/codegen.rb", "lib/graphql_rbs/codegen/**/*.rb", "exe/graphql-rbs"]
+  spec.files = Dir["lib/graphql_rbs-codegen.rb", "lib/graphql_rbs/codegen.rb", "lib/graphql_rbs/codegen/**/*.rb",
+                   "exe/graphql-rbs"]
   spec.bindir = "exe"
   spec.executables = ["graphql-rbs"]
   spec.require_paths = ["lib"]

@@ -202,6 +202,37 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
+  describe "the Rake tasks" do
+    def rake(rakefile, *args)
+      File.write(File.join(@dir, "Rakefile"), rakefile)
+      Open3.capture2e({ "CONFIG" => nil, "HEADER" => nil }, RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__),
+                      Gem.bin_path("rake", "rake"), *args, chdir: @dir)
+    end
+
+    it "run the command with the project's config" do
+      config
+      rakefile = 'require "graphql_rbs/codegen/tasks"'
+      expect(rake(rakefile, "graphql_rbs:check").last.exitstatus).to eq(1)
+      expect(rake(rakefile, "graphql_rbs:generate").last.exitstatus).to eq(0)
+      expect(rake(rakefile, "graphql_rbs:check").last.exitstatus).to eq(0)
+      out, status = rake(rakefile, "graphql_rbs:schema:fetch[http://127.0.0.1:1/]")
+      expect([status.exitstatus, out]).to match([1, /writes JSON, but graphql_rbs.yml names schema.graphql/])
+    end
+
+    it "come with the gem in a Rails app, without loading the generator" do
+      out, = rake(<<~RUBY, "-T")
+        module Rails
+          class Railtie
+            def self.rake_tasks(&block) = block.call
+          end
+        end
+        require "graphql_rbs-codegen"
+        puts defined?(GraphqlRbs::Codegen::CLI).inspect
+      RUBY
+      expect(out).to start_with("nil\n").and include("rake graphql_rbs:generate", "rake graphql_rbs:schema:fetch[url]")
+    end
+  end
+
   it "fetches the schema by introspection" do
     body = JSON.generate(GraphQL::Schema.from_definition(schema).execute(GraphQL::Introspection::INTROSPECTION_QUERY).to_h)
     server = TCPServer.new("127.0.0.1", 0)
@@ -214,7 +245,8 @@ RSpec.describe GraphqlRbs::Codegen do
       head
     end
     output = File.join(@dir, "schema.json")
-    status, = cli("schema", "fetch", "http://127.0.0.1:#{server.addr[1]}/", "-o", output, "-H",
+    config = project(@dir, {}, schema, "schema" => "schema.json")
+    status, = cli("schema", "fetch", "http://127.0.0.1:#{server.addr[1]}/", "-c", config, "-H",
                   "Authorization: bearer x")
     expect(status).to eq(0)
     expect(seen.value).to match(/^authorization: bearer x\r$/i)

@@ -62,7 +62,18 @@ module GraphqlRbs
   NULL: GraphqlRbs::Null
 
   class Client
+    HEADERS: Hash[String, String]
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+
+    private
+
+    def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+    def parse: (Integer status, String body) -> Hash[String, untyped]
+  end
+
+  class Faraday < Client
+    @connection: untyped
+    def initialize: (untyped connection) -> void
   end
 
   class HTTP < Client
@@ -77,13 +88,10 @@ module GraphqlRbs
 
     private
 
-    def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
-
     # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
     def send_request: (untyped request) -> untyped
     def checkout: () -> untyped
     def connect: () -> untyped
-    def parse: (Integer status, String body) -> Hash[String, untyped]
   end
 
   module Testing

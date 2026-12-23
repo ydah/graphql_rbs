@@ -116,11 +116,29 @@ module GraphqlRbs
   class Null; end
 
   class Client
+    HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
+
     sig do
       params(document: String, operation_name: String, variables: T::Hash[String, T.untyped])
         .returns(T::Hash[String, T.untyped])
     end
     def post(document, operation_name, variables); end
+
+    private
+
+    sig do
+      params(document: String, operation_name: String, variables: T::Hash[String, T.untyped])
+        .returns(T::Hash[String, T.untyped])
+    end
+    def payload(document, operation_name, variables); end
+
+    sig { params(status: Integer, body: String).returns(T::Hash[String, T.untyped]) }
+    def parse(status, body); end
+  end
+
+  class Faraday < Client
+    sig { params(connection: T.untyped).void }
+    def initialize(connection); end
   end
 
   class HTTP < Client
@@ -133,14 +151,6 @@ module GraphqlRbs
       ).void
     end
     def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil), keep_alive: nil); end
-
-    private
-
-    sig do
-      params(document: String, operation_name: String, variables: T::Hash[String, T.untyped])
-        .returns(T::Hash[String, T.untyped])
-    end
-    def payload(document, operation_name, variables); end
   end
 
   module Testing

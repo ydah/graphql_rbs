@@ -7,6 +7,7 @@ require_relative "graphql_rbs/object"
 require_relative "graphql_rbs/enum"
 require_relative "graphql_rbs/client"
 require_relative "graphql_rbs/http"
+require_relative "graphql_rbs/faraday"
 require_relative "graphql_rbs/scalars"
 
 module GraphqlRbs

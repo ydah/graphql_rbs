@@ -17,7 +17,7 @@ module GraphqlRbs
       Enum = Data.define(:const, :values)
       Argument = Data.define(:key, :name, :type, :optional)
       InputObject = Data.define(:const, :fields)
-      Operation = Data.define(:const, :file, :source, :document, :variables, :data, :children)
+      Operation = Data.define(:const, :name, :file, :source, :document, :variables, :data, :children)
       Program = Data.define(:types, :fragments, :operations)
 
       def self.rbs(type)
@@ -82,8 +82,9 @@ module GraphqlRbs
           data = klass("#{const}::Data", const, root, merge([[op.selections, nil, false, root]], applies_to(root)))
           used = used_fragments(op.selections).sort
           text = Nodes::Document.new(definitions: [printed.fetch(op.name), *used.map { |n| printed.fetch(n) }])
-          Operation.new(const:, file: @naming.snake(op.name), source: op.filename, document: text.to_query_string,
-                        variables: variables(op, const), data: data.with(children: []), children: data.children)
+          Operation.new(const:, name: op.name, file: @naming.snake(op.name), source: op.filename,
+                        document: text.to_query_string, variables: variables(op, const),
+                        data: data.with(children: []), children: data.children)
         end
 
         def check_operation_names(operations)

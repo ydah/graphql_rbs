@@ -3,6 +3,7 @@
 require "graphql_rbs/codegen"
 require "json"
 require "open3"
+require "securerandom"
 require "socket"
 require "stringio"
 require "tmpdir"
@@ -117,6 +118,21 @@ RSpec.describe GraphqlRbs::Codegen do
                        schema)
     document = described_class.generate(GraphqlRbs::Codegen::Config.load(explicit)).files["ruby"]["user_query.rb"]
     expect(document[/DOCUMENT.*GRAPHQL\n/m].scan("__typename").size).to eq(1)
+  end
+
+  # Generates the operations under a namespace of their own, loads them and returns the namespace.
+  define_method(:load_generated) do |operations, schema_text = schema|
+    namespace = "Generated#{SecureRandom.hex(4)}"
+    project = project(@dir, operations, schema_text, "namespace" => namespace)
+    expect(cli("generate", "-c", project)).to eq([0, "", ""])
+    require File.join(@dir, "gen/index")
+    Object.const_get(namespace)
+  end
+
+  it "sends the operation's own name when the class name differs" do
+    api = load_generated({ "q.graphql" => "query getUser { user(id: 1) { id } }\n" })
+    expect(api::GetUser::OPERATION_NAME).to eq("getUser")
+    expect(api::GetUser::DOCUMENT).to start_with("query getUser")
   end
 
   describe "errors" do

@@ -162,6 +162,12 @@ RSpec.describe GraphqlRbs::Codegen do
                        schema)).to start_with("ops/bad.graphql:2:7: Expected NAME")
     end
 
+    it "rejects selections the spec cannot merge, which graphql-ruby only warns about" do
+      text = "type Query { node: Node }\nunion Node = A | B\ntype A { x: Int }\ntype B { y: String }\n"
+      message = error_for({ "q.graphql" => "query Q { node { ... on A { v: x } ... on B { v: y } } }\n" }, text)
+      expect(message).to include("ops/q.graphql:1:29: Field 'v' has a return_type conflict")
+    end
+
     it "enforces the generator's own rules" do
       expect(error_for({ "a.graphql" => "{ user(id: 1) { id } }\n" }, schema))
         .to eq("ops/a.graphql:1:1: operation must be named")

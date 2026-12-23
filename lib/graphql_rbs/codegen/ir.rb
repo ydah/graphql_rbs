@@ -320,14 +320,20 @@ module GraphqlRbs
 
         def applies_to(object_type) = ->(type) { possible(type).include?(object_type) }
 
+        # A module must be defined before another includes it, also when the include is in a nested module.
         def dependency_order(fragments)
-          by_const = fragments.to_h { |f| [f.const, f] }
+          includes = ->(node) { node.includes + node.children.flat_map(&includes) }
           ordered = []
-          visit = lambda do |f|
-            next if ordered.include?(f)
+          visit = lambda do |fragment|
+            next if ordered.include?(fragment)
 
-            f.includes.each { |c| visit.call(by_const[c]) if by_const[c] }
-            ordered << f
+            needed = includes.call(fragment)
+            fragments.each do |other|
+              next if other.equal?(fragment)
+
+              visit.call(other) if needed.any? { |c| c == other.const || c.start_with?("#{other.const}::") }
+            end
+            ordered << fragment
           end
           fragments.each(&visit)
           ordered

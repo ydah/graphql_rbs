@@ -135,6 +135,15 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(api::GetUser::DOCUMENT).to start_with("query getUser")
   end
 
+  it "defines a fragment before the fragments that spread it in a nested selection" do
+    api = load_generated({ "q.graphql" => <<~GRAPHQL }, "type Query { user: User }\ntype User { id: ID! best: User }\n")
+      query Q { user { ...A } }
+      fragment A on User { best { ...B } }
+      fragment B on User { id }
+    GRAPHQL
+    expect(api::Q::Data.from_h({ "user" => { "best" => { "id" => "1" } } }).user.best).to be_a(api::Fragments::B)
+  end
+
   describe "errors" do
     def error_for(operations, schema_text, config = {})
       described_class.generate(GraphqlRbs::Codegen::Config.load(project(@dir, operations, schema_text, config)))

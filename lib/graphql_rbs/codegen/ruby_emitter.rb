@@ -174,8 +174,8 @@ module GraphqlRbs
 
       def subscribe(op, sig, params, arguments)
         ["#: (#{sig}) { (#{op.const}::Result) -> void } -> void", "def self.subscribe(#{params}, &block)",
-         "  client.stream#{arguments} do |response|", "    result = #{result_of_response(op).first}",
-         *indent(indent(result_of_response(op).drop(1))), "    block.call(result)", "  end", "end"]
+         "  client.stream#{arguments} do |response|", "    block.call(#{result_of_response(op).first}",
+         *indent(indent(result_of_response(op).drop(1)[..-2])), "    ))", "  end", "end"]
       end
 
       def result_of_response(op)

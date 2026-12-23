@@ -26,12 +26,12 @@ GraphqlRbs::Testing.register("Api::GetUser", {
   }],
   "node" => [:null, [:union, {
     "User" => {
-      "__typename" => [:null, [:value, "User"]],
+      "__typename" => [:null, [:typename, "User"]],
       "age" => [:value, 1],
       "id" => [:value, "id"],
     },
   }, {
-    "__typename" => [:null, [:value, "Org"]],
+    "__typename" => [:null, [:typename, "Org"]],
     "id" => [:value, "id"],
   }]],
 })

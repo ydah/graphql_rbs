@@ -46,7 +46,7 @@ module GraphqlRbs
 
       def variable_name(key, where)
         name = snake(key)
-        return name unless KEYWORDS.include?(name) || %w[client block].include?(name)
+        return name unless KEYWORDS.include?(name) || %w[client block response].include?(name)
 
         warn_rename(where, name, "#{name}_")
       end

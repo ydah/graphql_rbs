@@ -1,5 +1,5 @@
-subscription PostUpdated($id: ID!, $block: Boolean) {
-  postUpdated(id: $id, block: $block) {
+subscription PostUpdated($id: ID!, $block: Boolean, $result: String, $response: String) {
+  postUpdated(id: $id, block: $block, result: $result, response: $response) {
     post {
       title
     }

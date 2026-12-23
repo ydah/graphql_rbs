@@ -11,6 +11,8 @@ module GraphqlRbs
         raise Error, "#{path}: expected a mapping" unless raw.is_a?(Hash)
 
         new(root: File.dirname(path), **parse(raw, path))
+      rescue Psych::DisallowedClass => e
+        raise Error, "#{path}: #{e.message}; put the value in quotes"
       end
 
       def self.parse(raw, path)

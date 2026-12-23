@@ -3,7 +3,7 @@ type Query {
 }
 
 type Subscription {
-  postUpdated(id: ID!, block: Boolean): PostUpdated!
+  postUpdated(id: ID!, block: Boolean, result: String, response: String): PostUpdated!
 }
 
 type PostUpdated {

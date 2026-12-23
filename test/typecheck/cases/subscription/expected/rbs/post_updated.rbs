@@ -31,6 +31,6 @@ module Blog
       def data!: () -> Blog::PostUpdated::Data
     end
 
-    def self.subscribe: (GraphqlRbs::Client client, id: String, ?block_: (bool | GraphqlRbs::Null)?) { (Blog::PostUpdated::Result) -> void } -> void
+    def self.subscribe: (GraphqlRbs::Client client, id: String, ?block_: (bool | GraphqlRbs::Null)?, ?result: (String | GraphqlRbs::Null)?, ?response_: (String | GraphqlRbs::Null)?) { (Blog::PostUpdated::Result) -> void } -> void
   end
 end

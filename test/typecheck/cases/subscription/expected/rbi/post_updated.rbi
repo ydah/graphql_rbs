@@ -56,7 +56,7 @@ module Blog
       def data!; end
     end
 
-    sig { params(client: GraphqlRbs::Client, id: String, block_: T.nilable(T.any(T::Boolean, GraphqlRbs::Null)), block: T.proc.params(result: Blog::PostUpdated::Result).void).void }
-    def self.subscribe(client, id:, block_: nil, &block); end
+    sig { params(client: GraphqlRbs::Client, id: String, block_: T.nilable(T.any(T::Boolean, GraphqlRbs::Null)), result: T.nilable(T.any(String, GraphqlRbs::Null)), response_: T.nilable(T.any(String, GraphqlRbs::Null)), block: T.proc.params(result: Blog::PostUpdated::Result).void).void }
+    def self.subscribe(client, id:, block_: nil, result: nil, response_: nil, &block); end
   end
 end

@@ -3,8 +3,8 @@
 module GraphqlRbs
   module Codegen
     # Writes what GraphqlRbs::Testing.data needs to know about each operation's response. A shape is a Hash (an object's
-    # fields) or one of [:value, sample], [:sample_missing, scalar], [:null, shape], [:list, shape] and
-    # [:union, { typename => shape }, shape of the other types or nil].
+    # fields) or one of [:value, sample], [:typename, default], [:sample_missing, scalar], [:null, shape],
+    # [:list, shape] and [:union, { typename => shape }, shape of the other types or nil].
     class TestingEmitter
       SAMPLES = { "Integer" => 1, "Float" => 1.0, "bool" => true }.freeze
       CODER_SAMPLES = { "GraphqlRbs::Scalars::ISO8601Time" => "2000-01-01T00:00:00Z",
@@ -47,7 +47,7 @@ module GraphqlRbs
           union = nodes.fetch(type.const)
           [:union, union.variants.to_h { |name, node| [name, object(node)] }, union.fallback && object(union.fallback)]
         when :enum then [:value, @enums.fetch(type.const)]
-        when :typename then [:value, type.name]
+        when :typename then [:typename, type.name]
         when :scalar then scalar(type, key)
         else [:value, SAMPLES.fetch(type.rbs, key)]
         end
@@ -70,7 +70,7 @@ module GraphqlRbs
         when Hash then fields(shape)
         when Array
           tag, *rest = shape
-          return ["[#{tag.inspect}, #{rest.first.inspect}]"] if %i[value sample_missing].include?(tag)
+          return ["[#{tag.inspect}, #{rest.first.inspect}]"] if %i[value typename sample_missing].include?(tag)
 
           parts = rest.map { |part| render(part) }
           wrap("[#{tag.inspect}, ", parts.reduce { |left, right| join(left, right) }, "]")

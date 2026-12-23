@@ -238,7 +238,7 @@ RSpec.describe GraphqlRbs::Codegen do
 
   describe "test data" do
     let(:operation) do
-      operations = { "q.graphql" => <<~GRAPHQL }
+      operations = { "q.graphql" => @document || <<~GRAPHQL }
         query Q { user(id: 1) { id at money } users { name } node(id: 1) { id ... on User { name } } thing { id } }
       GRAPHQL
       types = <<~GRAPHQL
@@ -256,7 +256,7 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(cli("generate", "-c", path).first).to eq(0)
       require File.join(@dir, "gen/index")
       require File.join(@dir, "spec/samples")
-      Object.const_get(namespace)::Q
+      Object.const_get(namespace).const_get(@document ? :K : :Q)
     end
 
     def data(...) = GraphqlRbs::Testing.data(operation, ...)
@@ -272,6 +272,21 @@ RSpec.describe GraphqlRbs::Codegen do
       stub.stub(operation, data: data(user: {}, thing: { __typename: "Org", id: "9" }))
       result = operation.execute(stub).data!
       expect([result.user.money, result.thing.id]).to eq([1, "9"])
+    end
+
+    it "gives an aliased __typename the type that the overrides choose" do
+      kind = "query K { node(id: 1) { id kind: __typename ... on User { name } } thing { id kind: __typename } }"
+      @document = kind
+      expect(data(node: { __typename: "Org" }, thing: { __typename: "User" }))
+        .to eq({ "node" => { "__typename" => "Org", "id" => "id", "kind" => "Org" },
+                 "thing" => { "__typename" => "User", "id" => "id", "kind" => "User" } })
+      expect(data["node"]).to include("__typename" => "User", "kind" => "User")
+    end
+
+    it "asks to quote a sample that YAML reads as a date" do
+      File.write(File.join(@dir, "date.yml"), "scalars:\n  Date: { sample: 2026-01-02 }\n")
+      expect { GraphqlRbs::Codegen::Config.load(File.join(@dir, "date.yml")) }
+        .to raise_error(GraphqlRbs::Codegen::Error, /class: Date; put the value in quotes/)
     end
 
     it "rejects an override the operation does not select" do

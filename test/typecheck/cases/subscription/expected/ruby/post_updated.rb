@@ -5,8 +5,8 @@
 module Blog
   class PostUpdated
     DOCUMENT = <<~'GRAPHQL' #: String
-      subscription PostUpdated($id: ID!, $block: Boolean) {
-        postUpdated(id: $id, block: $block) {
+      subscription PostUpdated($id: ID!, $block: Boolean, $result: String, $response: String) {
+        postUpdated(id: $id, block: $block, result: $result, response: $response) {
           post {
             title
           }
@@ -96,15 +96,14 @@ module Blog
       end
     end
 
-    #: (GraphqlRbs::Client client, id: String, ?block_: (bool | GraphqlRbs::Null)?) { (Blog::PostUpdated::Result) -> void } -> void
-    def self.subscribe(client, id:, block_: nil, &block)
-      client.stream(DOCUMENT, OPERATION_NAME, GraphqlRbs.variables({ "id" => id, "block" => block_ })) do |response|
-        result = Blog::PostUpdated::Result.new(
+    #: (GraphqlRbs::Client client, id: String, ?block_: (bool | GraphqlRbs::Null)?, ?result: (String | GraphqlRbs::Null)?, ?response_: (String | GraphqlRbs::Null)?) { (Blog::PostUpdated::Result) -> void } -> void
+    def self.subscribe(client, id:, block_: nil, result: nil, response_: nil, &block)
+      client.stream(DOCUMENT, OPERATION_NAME, GraphqlRbs.variables({ "id" => id, "block" => block_, "result" => result, "response" => response_ })) do |response|
+        block.call(Blog::PostUpdated::Result.new(
           data: response["data"]&.then { |v| Blog::PostUpdated::Data.from_h(v) },
           errors: GraphqlRbs::Error.list(response["errors"]),
           extensions: response["extensions"],
-        )
-        block.call(result)
+        ))
       end
     end
   end

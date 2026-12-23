@@ -37,7 +37,10 @@ module GraphqlRbs
         return list(inner, given, path) if kind == :list
         return given.nil? || given.equal?(NOT_GIVEN) ? nil : fill(inner, given, path) if kind == :null
         return given unless given.equal?(NOT_GIVEN)
-        raise ArgumentError, "give #{path.join(".")}, or set scalars.#{inner}.sample in the config" if kind != :value
+        if kind == :sample_missing
+          raise ArgumentError,
+                "give #{path.join(".")}, or set scalars.#{inner}.sample in the config"
+        end
 
         inner
       end
@@ -52,7 +55,12 @@ module GraphqlRbs
           raise ArgumentError, "the operation does not select #{[*path, unknown.first].join(".")}; " \
                                "it selects #{fields.keys.join(", ")}"
         end
-        given.merge(fields.to_h { |key, shape| [key, fill(shape, given.fetch(key, NOT_GIVEN), [*path, key])] })
+        given.merge(fields.to_h do |key, shape|
+          # Under an alias, __typename still has to name the type that the overrides chose.
+          chosen = shape.is_a?(Array) && shape.first == :typename
+          default = chosen ? given.fetch("__typename", NOT_GIVEN) : NOT_GIVEN
+          [key, fill(shape, given.fetch(key, default), [*path, key])]
+        end)
       end
 
       #: (untyped shape, untyped given, Array[String | Integer] path) -> untyped
@@ -73,7 +81,7 @@ module GraphqlRbs
         fields = variants.fetch(name, other)
         raise ArgumentError, "#{path.join(".")} cannot be a #{name}" if fields.nil?
 
-        object({ **fields, "__typename" => [:value, name] }, given, path)
+        object({ **fields, "__typename" => [:value, name] }, { **given, "__typename" => name }, path)
       end
     end
     private_constant :Sample

@@ -7,6 +7,77 @@ require "graphql_rbs"
 module GraphqlRbs
   # Test support; not loaded by graphql_rbs itself.
   module Testing
+    @shapes = {} #: Hash[String, untyped]
+
+    # Called by the file that the generator writes for the config's testing key.
+    #: (String operation, Hash[String, untyped] shape) -> void
+    def self.register(operation, shape)
+      @shapes[operation] = shape
+    end
+
+    # Response data for the operation: the overrides, completed with a sample value for each non-null field they leave
+    # out. A nullable field is nil and a list is empty unless given. The overrides use the response's keys.
+    #: (untyped operation, ?Hash[untyped, untyped] overrides) -> Hash[String, untyped]
+    def self.data(operation, overrides = {})
+      shape = @shapes.fetch(operation.name) do
+        raise ArgumentError, "#{operation.name} is not registered; require the file the config's testing key names"
+      end
+      Sample.fill(shape, JSON.parse(JSON.generate(overrides)), [])
+    end
+
+    module Sample
+      NOT_GIVEN = ::Object.new.freeze #: untyped
+
+      #: (untyped shape, untyped given, Array[String | Integer] path) -> untyped
+      def self.fill(shape, given, path)
+        return object(shape, given, path) if shape.is_a?(Hash)
+
+        kind, inner, other = shape
+        return union(inner, other, given, path) if kind == :union
+        return list(inner, given, path) if kind == :list
+        return given.nil? || given.equal?(NOT_GIVEN) ? nil : fill(inner, given, path) if kind == :null
+        return given unless given.equal?(NOT_GIVEN)
+        raise ArgumentError, "give #{path.join(".")}, or set scalars.#{inner}.sample in the config" if kind != :value
+
+        inner
+      end
+
+      #: (Hash[String, untyped] fields, untyped given, Array[String | Integer] path) -> untyped
+      def self.object(fields, given, path)
+        given = Hash.new if given.equal?(NOT_GIVEN) # rubocop:disable Style/EmptyLiteral
+        return given unless given.is_a?(Hash)
+
+        unknown = given.keys - fields.keys - ["__typename"] # which the generator adds to selections on abstract types
+        unless unknown.empty?
+          raise ArgumentError, "the operation does not select #{[*path, unknown.first].join(".")}; " \
+                               "it selects #{fields.keys.join(", ")}"
+        end
+        given.merge(fields.to_h { |key, shape| [key, fill(shape, given.fetch(key, NOT_GIVEN), [*path, key])] })
+      end
+
+      #: (untyped shape, untyped given, Array[String | Integer] path) -> untyped
+      def self.list(shape, given, path)
+        return [] if given.equal?(NOT_GIVEN)
+        return given unless given.is_a?(Array)
+
+        given.each_with_index.map { |element, index| fill(shape, element, [*path, index]) }
+      end
+
+      # __typename picks the type; without it, the first one the operation has a type condition for.
+      #: (Hash[String, untyped] variants, untyped other, untyped given, Array[String | Integer] path) -> untyped
+      def self.union(variants, other, given, path)
+        return given unless given.is_a?(Hash) || given.equal?(NOT_GIVEN)
+
+        given = Hash.new if given.equal?(NOT_GIVEN) # rubocop:disable Style/EmptyLiteral
+        name = given.fetch("__typename") { variants.keys.first }
+        fields = variants.fetch(name, other)
+        raise ArgumentError, "#{path.join(".")} cannot be a #{name}" if fields.nil?
+
+        object({ **fields, "__typename" => [:value, name] }, given, path)
+      end
+    end
+    private_constant :Sample
+
     # A Client that answers with responses registered per generated operation class.
     class StubClient < Client
       #: -> void

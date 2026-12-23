@@ -154,6 +154,14 @@ module GraphqlRbs
   end
 
   module Testing
+    sig { params(operation: String, shape: T::Hash[String, T.untyped]).void }
+    def self.register(operation, shape); end
+
+    sig do
+      params(operation: T.untyped, overrides: T::Hash[T.untyped, T.untyped]).returns(T::Hash[String, T.untyped])
+    end
+    def self.data(operation, overrides = {}); end
+
     class StubClient < Client
       sig { void }
       def initialize; end

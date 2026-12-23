@@ -12,3 +12,4 @@ scalars:
   URI: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }
   HTML: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }
   GitObjectID: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }
+testing: ../../tmp/github/testing.rb

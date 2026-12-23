@@ -16,6 +16,7 @@ require_relative "codegen/ir"
 require_relative "codegen/ruby_emitter"
 require_relative "codegen/rbs_emitter"
 require_relative "codegen/rbi_emitter"
+require_relative "codegen/testing_emitter"
 require_relative "codegen/writer"
 require_relative "codegen/cli"
 
@@ -26,7 +27,8 @@ module GraphqlRbs
     Output = Data.define(:files, :warnings)
 
     # Returns every generated file as { "ruby" => { "name.rb" => source }, "rbs" => { "name.rbs" => source } }, plus
-    # { "rbi" => { "name.rbi" => source } } and { "persisted" => { path => json } } when the config asks for them.
+    # { "rbi" => { "name.rbi" => source } } { "persisted" => { path => json } } and
+    # { "testing" => { path => source } } when the config asks for them.
     def self.generate(config)
       schema = SchemaLoader.load(File.join(config.root, config.schema))
       sources = DocumentLoader.load(config.root, config.documents)
@@ -42,6 +44,7 @@ module GraphqlRbs
       verify_syntax!(files)
       files["rbi"] = RbiEmitter.new(config).emit(program) if config.rbi_out
       files["persisted"] = { config.persisted_documents => persisted(program) } if config.persisted_documents
+      files["testing"] = { config.testing => TestingEmitter.new(config).emit(program) } if config.testing
       files
     end
 

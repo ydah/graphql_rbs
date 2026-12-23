@@ -45,7 +45,8 @@ module RealSchema
                                   "-r", File.join(Typecheck::ROOT, "tmp/github/ruby/index"),
                                   "-r", File.join(Typecheck::ROOT, "test/typecheck/support/fake_client"), "good.rb",
                                   chdir: DIR)
-    status.success? ? [] : ["ruby good.rb failed:\n#{out}"]
+    (status.success? ? [] : ["ruby good.rb failed:\n#{out}"]) +
+      Typecheck.decode_samples(File.join(Typecheck::ROOT, "tmp/github"))
   end
 end
 

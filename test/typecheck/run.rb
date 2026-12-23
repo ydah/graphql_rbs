@@ -3,7 +3,7 @@
 # For each case under cases/: the generator must reproduce expected/, Steep and Sorbet must accept the generated code
 # and good.rb (Sorbet once with the RBS comments and once with the RBI files), bad.rb must report exactly
 # expected_errors.yml (an entry may name one checker only, as Sorbet reports some mistakes once per union component),
-# and good.rb must run. The runtime is type-checked too.
+# good.rb must run, and the sample data must decode. The runtime is type-checked too.
 require "open3"
 require "yaml"
 
@@ -50,7 +50,13 @@ module Typecheck
   def run_good(dir)
     out, status = Open3.capture2e(RbConfig.ruby, "-I", File.join(ROOT, "lib"), "-r", "./expected/ruby/index",
                                   "-r", File.join(__dir__, "support/fake_client"), "good.rb", chdir: dir)
-    status.success? ? [] : ["ruby good.rb failed:\n#{out}"]
+    (status.success? ? [] : ["ruby good.rb failed:\n#{out}"]) + decode_samples(File.join(dir, "expected"))
+  end
+
+  def decode_samples(dir)
+    out, status = Open3.capture2e(RbConfig.ruby, "-I", File.join(ROOT, "lib"), "-r", File.join(dir, "ruby/index"),
+                                  "-r", File.join(dir, "testing"), File.join(__dir__, "support/decode_samples.rb"))
+    status.success? ? [] : ["decoding the sample data failed:\n#{out}"]
   end
 
   def steep(dir)

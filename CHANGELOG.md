@@ -6,6 +6,7 @@
 - `GraphqlRbs::Faraday` sends operations through a Faraday connection
 - `output.rbi` in the config writes RBI files, so that Sorbet needs no experimental options
 - `GraphqlRbs::Testing::StubClient` answers operations with registered responses in tests
+- `testing` in the config writes a file from which `GraphqlRbs::Testing.data` builds response data, given only the fields a test is about
 - Rake tasks `graphql_rbs:generate`, `graphql_rbs:check` and `graphql_rbs:schema:fetch`, added to Rails apps by a Railtie
 - `persisted_documents` in the config writes the documents by their SHA-256, and `payload` of `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` can be overridden to send the hash
 - `graphql-rbs schema fetch` without `-o` writes to the schema file named in the config

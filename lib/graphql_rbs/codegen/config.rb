@@ -5,7 +5,7 @@ require "yaml"
 module GraphqlRbs
   module Codegen
     Config = Data.define(:root, :schema, :documents, :namespace, :ruby_out, :rbs_out, :rbi_out, :sorbet_sigil,
-                         :enum_unknown, :scalars, :persisted_documents) do
+                         :enum_unknown, :scalars, :persisted_documents, :testing) do
       def self.load(path)
         raw = YAML.safe_load_file(path) || {}
         raise Error, "#{path}: expected a mapping" unless raw.is_a?(Hash)
@@ -15,18 +15,24 @@ module GraphqlRbs
 
       def self.parse(raw, path)
         fail_with = ->(message) { raise Error, "#{path}: #{message}" }
+        verify(raw, fail_with)
+        { schema: raw["schema"], documents: Array(raw["documents"]), namespace: raw["namespace"],
+          ruby_out: raw["output"]["ruby"], rbs_out: raw["output"]["rbs"], rbi_out: raw["output"]["rbi"],
+          sorbet_sigil: sorbet_sigil(raw), enum_unknown: raw.fetch("enum_unknown", "value"),
+          persisted_documents: raw["persisted_documents"], testing: raw["testing"],
+          scalars: parse_scalars(raw.fetch("scalars", {}), fail_with) }
+      end
+
+      def self.verify(raw, fail_with)
         missing = missing_keys(raw)
         fail_with.call("missing required key(s): #{missing.join(", ")}") unless missing.empty?
         fail_with.call("namespace must be a constant path") unless raw["namespace"].match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
-        enum_unknown = raw.fetch("enum_unknown", "value")
-        fail_with.call("enum_unknown must be value or raise") unless %w[value raise].include?(enum_unknown)
-        persisted = raw["persisted_documents"]
-        fail_with.call("persisted_documents must be a path") unless persisted.nil? || persisted.is_a?(String)
-
-        { schema: raw["schema"], documents: Array(raw["documents"]), namespace: raw["namespace"],
-          ruby_out: raw["output"]["ruby"], rbs_out: raw["output"]["rbs"],
-          rbi_out: raw["output"]["rbi"], sorbet_sigil: sorbet_sigil(raw), enum_unknown:,
-          persisted_documents: persisted, scalars: parse_scalars(raw.fetch("scalars", {}), fail_with) }
+        unless %w[value raise].include?(raw.fetch("enum_unknown", "value"))
+          fail_with.call("enum_unknown must be value or raise")
+        end
+        %w[persisted_documents testing].each do |key|
+          fail_with.call("#{key} must be a path") unless raw[key].nil? || raw[key].is_a?(String)
+        end
       end
 
       # With RBI files Sorbet need not read the generated Ruby files, which only have types for its RBS comments.
@@ -44,7 +50,8 @@ module GraphqlRbs
           end
 
           type = spec["type"].to_s
-          [name, { coder: spec["coder"].to_s, type: type.include?("|") ? "(#{type})" : type }]
+          [name, { coder: spec["coder"].to_s, type: type.include?("|") ? "(#{type})" : type,
+                   sample: spec["sample"] }]
         end
       end
     end

@@ -95,6 +95,18 @@ module GraphqlRbs
   end
 
   module Testing
+    self.@shapes: Hash[String, untyped]
+    def self.register: (String operation, Hash[String, untyped] shape) -> void
+    def self.data: (untyped operation, ?Hash[untyped, untyped] overrides) -> Hash[String, untyped]
+
+    module Sample
+      NOT_GIVEN: untyped
+      def self.fill: (untyped shape, untyped given, Array[String | Integer] path) -> untyped
+      def self.object: (Hash[String, untyped] fields, untyped given, Array[String | Integer] path) -> untyped
+      def self.list: (untyped shape, untyped given, Array[String | Integer] path) -> untyped
+      def self.union: (Hash[String, untyped] variants, untyped other, untyped given, Array[String | Integer] path) -> untyped
+    end
+
     class StubClient < Client
       @responses: Hash[String, Hash[String, untyped]]
       @calls: Hash[String, Array[Hash[String, untyped]]]

@@ -3,8 +3,11 @@
 module GraphqlRbs
   module Codegen
     module IR
-      # kind: :builtin, :float, :enum, :scalar (const is the coder), :object, :union, :module, :input
-      Named = Data.define(:kind, :const, :rbs)
+      # kind: :builtin, :float, :typename, :enum, :scalar (const is the coder), :object, :union, :module, :input
+      # name: the GraphQL name of a custom scalar; for :typename a type the object can have.
+      Named = Data.define(:kind, :const, :rbs, :name) do
+        def initialize(kind:, const:, rbs:, name: nil) = super
+      end
       List = Data.define(:of)
       Nullable = Data.define(:of)
 
@@ -250,7 +253,7 @@ module GraphqlRbs
                    yield child
                    composite_leaf(child)
                  else
-                   scalar_leaf(unwrapped)
+                   name == "__typename" ? typename_leaf(owner) : scalar_leaf(unwrapped)
                  end
           type = wrap(definition.type) { leaf }
           type = Nullable.new(type) if contributions.all?(&:conditional?) && !type.is_a?(Nullable)
@@ -317,6 +320,10 @@ module GraphqlRbs
           end
         end
 
+        def typename_leaf(owner)
+          Named.new(kind: :typename, const: nil, rbs: "String", name: possible(owner).map(&:graphql_name).min)
+        end
+
         def scalar_leaf(type)
           name = type.graphql_name
           return Named.new(kind: :enum, const: enum(type), rbs: enum(type)) if type.kind.enum?
@@ -324,7 +331,7 @@ module GraphqlRbs
           return Named.new(kind: :builtin, const: nil, rbs: BUILTIN[name]) if BUILTIN.key?(name)
 
           scalar = @config.scalars.fetch(name)
-          Named.new(kind: :scalar, const: scalar[:coder], rbs: scalar[:type])
+          Named.new(kind: :scalar, const: scalar[:coder], rbs: scalar[:type], name:)
         end
 
         def wrap(type, &)

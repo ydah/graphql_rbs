@@ -12,3 +12,4 @@ scalars:
   Date: { coder: "GraphqlRbs::Scalars::ISO8601Date", type: "Date" }
   Decimal: { coder: "GraphqlRbs::Scalars::BigDecimal", type: "BigDecimal" }
   JSON: { coder: "GraphqlRbs::Scalars::Passthrough", type: "untyped" }
+testing: expected/testing.rb

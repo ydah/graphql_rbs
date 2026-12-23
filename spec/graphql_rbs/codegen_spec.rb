@@ -238,6 +238,64 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
+  describe "test data" do
+    let(:operation) do
+      operations = { "q.graphql" => <<~GRAPHQL }
+        query Q { user(id: 1) { id at money } users { name } node(id: 1) { id ... on User { name } } thing { id } }
+      GRAPHQL
+      types = <<~GRAPHQL
+        scalar DateTime scalar Money
+        interface Node { id: ID! }
+        type User implements Node { id: ID! name: String! at: DateTime! money: Money! }
+        type Org implements Node { id: ID! }
+        type Query { user(id: ID!): User users: [User!]! node(id: ID!): Node! thing: Node! }
+      GRAPHQL
+      namespace = "Sample#{SecureRandom.hex(4)}"
+      money = { "coder" => "GraphqlRbs::Scalars::BigDecimal", "type" => "BigDecimal" }
+      time = { "coder" => "GraphqlRbs::Scalars::ISO8601Time", "type" => "Time" }
+      path = project(@dir, operations, types, "namespace" => namespace, "testing" => "spec/samples.rb",
+                                              "scalars" => { "DateTime" => time, "Money" => money.merge(@money.to_h) })
+      expect(cli("generate", "-c", path).first).to eq(0)
+      require File.join(@dir, "gen/index")
+      require File.join(@dir, "spec/samples")
+      Object.const_get(namespace)::Q
+    end
+
+    def data(...) = GraphqlRbs::Testing.data(operation, ...)
+
+    it "fills in what the overrides leave out" do
+      expect(data).to eq({ "user" => nil, "users" => [], "thing" => { "id" => "id" },
+                           "node" => { "__typename" => "User", "id" => "id", "name" => "name" } })
+      expect(data(user: { id: "7" }, users: [{}, { name: "b" }], node: { __typename: "Org" }))
+        .to eq({ "user" => { "id" => "7", "at" => "2000-01-01T00:00:00Z", "money" => "1.0" },
+                 "users" => [{ "name" => "name" }, { "name" => "b" }], "thing" => { "id" => "id" },
+                 "node" => { "__typename" => "Org", "id" => "id" } })
+      stub = GraphqlRbs::Testing::StubClient.new
+      stub.stub(operation, data: data(user: {}, thing: { __typename: "Org", id: "9" }))
+      result = operation.execute(stub).data!
+      expect([result.user.money, result.thing.id]).to eq([1, "9"])
+    end
+
+    it "rejects an override the operation does not select" do
+      expect { data(users: [{ nam: "b" }]) }
+        .to raise_error(ArgumentError, "the operation does not select users.0.nam; it selects name")
+      expect { data(node: { __typename: "Org", name: "b" }) }.to raise_error(ArgumentError, /node.name; it selects id/)
+      expect { GraphqlRbs::Testing.data(String) }.to raise_error(ArgumentError, /String is not registered/)
+    end
+
+    it "takes the sample of a scalar from the config, and asks for one it cannot guess" do
+      @money = { "coder" => "GraphqlRbs::Scalars::Passthrough", "sample" => { "cents" => 5 } }
+      expect(data(user: {})["user"]["money"]).to eq({ "cents" => 5 })
+    end
+
+    it "asks for a value when a custom coder has no sample" do
+      @money = { "coder" => "MoneyCoder" }
+      expect(data["user"]).to be_nil
+      expect { data(user: {}) }
+        .to raise_error(ArgumentError, "give user.money, or set scalars.Money.sample in the config")
+    end
+  end
+
   it "writes and checks the persisted documents by the SHA-256 of DOCUMENT" do
     namespace = "Persisted#{SecureRandom.hex(4)}"
     config = project(@dir, { "user.graphql" => query }, schema, "namespace" => namespace,

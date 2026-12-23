@@ -331,6 +331,7 @@ enum_unknown: value        # value（未知の値のインスタンス）か rai
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
 persisted_documents: config/persisted.json # 省略できる。文書の SHA-256 と本文の対応表を書き出す
+testing: spec/support/github_client.rb     # 省略できる。Testing.data が使う形を書き出す（§12）
 ```
 
 生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Zeitwerk の命名規則に合わせる手間を省くため、v0.1 ではこの方式で読み込んでもらう。
@@ -346,7 +347,9 @@ Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`
 - `<操作>::Data.from_h(hash)`：Hash から結果のオブジェクトを作る。テストの準備データに使える。null を許さないフィールドが欠けていれば DecodeError になるので、準備データの誤りに気づける
 - `GraphqlRbs::Testing::StubClient`：操作のクラスごとに応答を登録する `Client`。`require "graphql_rbs/testing"` で読み込む。登録した応答が `from_h` で解釈できるかを、登録のときに確かめる。`calls(操作)` は、送られた変数を呼び出しの順に返す
 
-選択セットから準備データを自動で作る機能は、graph_weaver が持っている[7]。本 Gem では v0.3 以降で検討する。
+- `GraphqlRbs::Testing.data(操作, 上書き)`：選択セットに合う応答の Hash を作る（2026-12-23 に実装）。上書きに書かなかった null を許さないフィールドを、見本の値で埋める。null を許すフィールドは nil、リストは空にする。操作が選ばないキーを渡すと ArgumentError になる
+
+`Testing.data` は、フィールドの型を知る必要がある。生成した Ruby は型をコメントでしか持たないので、設定の `testing` で指定したファイルに、操作ごとの形を書き出す。本番のコードが読み込まないように、`index.rb` からは参照しない。乱数は使わない。同じ操作からは常に同じデータができる。独自のコーデックを使うスカラーは見本の値を推測できないので、設定の `sample` で指定してもらう。
 
 ## 13. 既存の Gem との違い
 
@@ -354,7 +357,7 @@ Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`
 |---|---|---|---|
 | 型の検査器 | Steep と Sorbet | Sorbet | なし |
 | 型の出し方 | 生成した Ruby と `.rbs` | 生成した Ruby（Sorbet） | 実行時にクラスを組み立てる |
-| テストの支援 | `from_h`、StubClient | フェイクとカセット | — |
+| テストの支援 | `from_h`、StubClient、`Testing.data` | フェイクとカセット | — |
 | 最新版 | — | 0.7.8 | 0.26.0（2025 年 5 月） |
 
 graph_weaver の最新版は、2026-12-20 に RubyGems の API で確かめた。
@@ -373,7 +376,7 @@ graph_weaver の最新版は、2026-12-20 に RubyGems の API で確かめた�
 |---|---|---|
 | v0.1 | クエリとミューテーション、§6.2 の型の対応、名前付き fragment、Ruby と RBS の出力、Net::HTTP、`generate` と `check` | 型の検査のテストが Steep と Sorbet の両方で成功する |
 | v0.2 | 入力オブジェクトと明示の null、文書の対応表、Faraday、Railtie、StubClient、Sorbet 用に RBI を出す方式 | 実在のスキーマのテストが成功する。2026-12-23 にすべて実装した（未リリース） |
-| v0.3 | 購読（案2と組み合わせる）、準備データの自動生成の検討 | 利用者の要望を見て範囲を決める |
+| v0.3 | 購読（案2と組み合わせる）、準備データの自動生成（2026-12-23 に実装） | 利用者の要望を見て範囲を決める |
 
 ## 16. リスクと対策
 

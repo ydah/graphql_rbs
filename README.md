@@ -41,6 +41,7 @@ output:
 sorbet_sigil: "true"                 # the `# typed:` sigil of generated Ruby files; "ignore" when output.rbi is set
 enum_unknown: value                  # value (default) or raise
 persisted_documents: config/persisted.json   # optional; see Persisted documents
+testing: spec/support/github_client.rb       # optional; see Test code that calls an operation
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
   URI: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }
@@ -174,6 +175,23 @@ client.calls(GitHubClient::ActorQuery) # => [{ "id" => "1" }]
 ```
 
 `stub` also takes `errors:` and `extensions:`. It raises `GraphqlRbs::DecodeError` when the operation cannot decode the data, so a fixture that no longer matches the operation fails where it is written. Calling an operation without a response raises an `ArgumentError`.
+
+With `testing` set, `generate` also writes a file from which `GraphqlRbs::Testing.data` builds response data. Name only the fields the test is about:
+
+```ruby
+require "support/github_client"
+
+data = GraphqlRbs::Testing.data(GitHubClient::ActorQuery, actor: { __typename: "Bot", name: "ci" })
+# => { "actor" => { "__typename" => "Bot", "name" => "ci", "id" => "id", "owner" => nil } }
+client.stub(GitHubClient::ActorQuery, data: data)
+```
+
+Other non-null fields get a sample value: the field's own key for a `String` or an `ID`, `1`, `1.0`, `true`, or the first value of an enum. A nullable field is nil and a list is empty unless you give them; `actor: {}` is enough to get an actor. `__typename` picks the type of a union or an interface. A field that the operation does not select raises an `ArgumentError`. For a scalar with a coder of your own, put a JSON value in the config:
+
+```yaml
+scalars:
+  Money: { coder: "MoneyCoder", type: "Money", sample: "1.00 USD" }
+```
 
 ## Type checking
 

@@ -7,3 +7,4 @@ output:
   rbs: expected/rbs
   rbi: expected/rbi
 sorbet_sigil: "true"
+testing: expected/testing.rb

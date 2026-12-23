@@ -25,7 +25,7 @@ module GraphqlRbs
       request.body = JSON.generate({ "query" => document, "operationName" => operation_name, "variables" => variables })
       options = { use_ssl: @uri.scheme == "https", open_timeout: @timeout, read_timeout: @timeout,
                   write_timeout: @timeout }
-      response = Net::HTTP.start(@uri.host.to_s, @uri.port, **options) { |http| http.request(request) }
+      response = Net::HTTP.start(@uri.hostname.to_s, @uri.port, **options) { |http| http.request(request) }
       parse(response.code.to_i, response.body.to_s)
     end
 

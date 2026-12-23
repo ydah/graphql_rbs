@@ -4,8 +4,8 @@ require "json"
 require "socket"
 
 RSpec.describe GraphqlRbs::HTTP do
-  def serve(*responses)
-    server = TCPServer.new("127.0.0.1", 0)
+  def serve(*responses, host: "127.0.0.1")
+    server = TCPServer.new(host, 0)
     requests = []
     thread = Thread.new do
       responses.each do |status, body|
@@ -16,9 +16,9 @@ RSpec.describe GraphqlRbs::HTTP do
         socket.close
       end
     end
-    yield "http://127.0.0.1:#{server.addr[1]}/graphql", requests
+    yield "http://#{host.include?(":") ? "[#{host}]" : host}:#{server.addr[1]}/graphql", requests
   ensure
-    thread&.join
+    thread&.join(5)
     server&.close
   end
 
@@ -35,6 +35,14 @@ RSpec.describe GraphqlRbs::HTTP do
       expect(head).to match(%r{^accept: application/graphql-response\+json, application/json\r$}i)
       expect(head).to match(%r{^content-type: application/json\r$}i)
       expect(requests.map { |h, _| h[/^authorization: (.*)\r$/i, 1] }).to eq(["Bearer t1", "Bearer t2"])
+    end
+  end
+
+  it "connects to an IPv6 literal" do
+    skip "no IPv6 loopback" unless Socket.ip_address_list.any?(&:ipv6_loopback?)
+
+    serve(["200 OK", '{"data":{"a":1}}'], host: "::1") do |url, _|
+      expect(described_class.new(url).post("{ a }", "Q", {})).to eq({ "data" => { "a" => 1 } })
     end
   end
 

@@ -1,0 +1,4 @@
+interface Node { id: ID! }
+type User implements Node { id: ID! name: String! age: Int! best: User }
+type Org implements Node { id: ID! name: String! owner: User! }
+type Query { user: User org: Org node: Node }

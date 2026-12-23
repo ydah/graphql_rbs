@@ -41,10 +41,14 @@ module GraphqlRbs
 
         type = @schema.get_field(parent, node.name).type.unwrap
         children = selections(node.selections, type)
-        if type.kind.abstract? && children.none? { |c| c.is_a?(Nodes::Field) && c.name == "__typename" && !c.alias }
+        if type.kind.abstract? && children.none? { |c| typename?(c) }
           children = [Nodes::Field.new(name: "__typename"), *children]
         end
         node.merge(selections: children)
+      end
+
+      def typename?(node)
+        node.is_a?(Nodes::Field) && node.name == "__typename" && !node.alias && node.directives.empty?
       end
     end
   end

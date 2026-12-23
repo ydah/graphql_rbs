@@ -1,0 +1,6 @@
+- line: 6
+  steep: "Type `(::Integer | nil)` does not have method `+`"
+  sorbet: "Method `+` does not exist on `NilClass` component of `T.nilable(Integer)`"
+- line: 8
+  steep: "Type `(::Api::GetUser::Org::Owner | nil)` does not have method `name`"
+  sorbet: "Method `name` does not exist on `NilClass` component of `T.nilable(Api::GetUser::Org::Owner)`"

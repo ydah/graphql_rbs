@@ -1,0 +1,9 @@
+query getUser($detail: Boolean!, $brief: Boolean!) {
+  user { name }
+  user @include(if: $detail) { age best { id } }
+  org @include(if: $detail) { id }
+  org @include(if: $detail) { name owner @skip(if: $brief) { ...AuthorCard } }
+  node { __typename @include(if: $detail) ... on User { age } id }
+}
+fragment AuthorCard on User { name best { ...Badge } }
+fragment Badge on User { age best @include(if: $detail) { id } }

@@ -41,9 +41,15 @@ module GraphqlRbs
       end
 
       # A selection seen while merging a selection set. ctx is the fragment module that declares the field (nil when
-      # no module does); parent is the type the field was selected on.
+      # no module does); conditions are the @include and @skip directives it depends on, none when it is always
+      # present in the object; parent is the type the field was selected on.
       Ctx = Data.define(:const, :type)
-      Contribution = Data.define(:node, :ctx, :conditional, :parent)
+      Contribution = Data.define(:node, :ctx, :conditions, :parent) do
+        def conditional? = conditions.any?
+
+        # True when the response can have this key without this selection's own fields, because of the other selection.
+        def absent_from?(other) = !other.node.equal?(node) && (conditions - other.conditions).any?
+      end
       Merged = Data.define(:fields, :includes)
 
       class Builder
@@ -79,7 +85,7 @@ module GraphqlRbs
         def operation(op, printed)
           const = "#{namespace}::#{@naming.type_name(op.name)}"
           root = @schema.root_type_for_operation(op.operation_type)
-          data = klass("#{const}::Data", const, root, merge([[op.selections, nil, false, root]], applies_to(root)))
+          data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], applies_to(root)))
           used = used_fragments(op.selections).sort
           text = Nodes::Document.new(definitions: [printed.fetch(op.name), *used.map { |n| printed.fetch(n) }])
           Operation.new(const:, name: op.name, file: @naming.snake(op.name), source: op.filename,
@@ -123,39 +129,41 @@ module GraphqlRbs
         def fragment(definition)
           const = fragment_const(definition.name)
           type = @schema.get_type(definition.type.name)
-          fragment_module(const, type, merge([[definition.selections, Ctx.new(const, type), false, type]],
+          fragment_module(const, type, merge([[definition.selections, Ctx.new(const, type), [], type]],
                                              covering(type)))
         end
 
         def merge(groups, applies)
           fields = {}
           includes = groups.filter_map { |_, ctx, _, _| ctx&.const }.uniq
-          groups.each { |selections, ctx, cond, parent| walk(selections, applies, ctx, cond, parent, fields, includes) }
+          groups.each do |selections, ctx, conditions, parent|
+            walk(selections, applies, ctx, conditions, parent, fields, includes)
+          end
           Merged.new(fields:, includes:)
         end
 
         # rubocop:disable-next Metrics/ParameterLists, Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
-        def walk(selections, applies, ctx, cond, parent, fields, includes)
+        def walk(selections, applies, ctx, outer, parent, fields, includes)
           selections.each do |node|
-            conditional = cond || node.directives.any? { |d| %w[include skip].include?(d.name) }
+            conditions = outer | node.directives.select { |d| %w[include skip].include?(d.name) }.map(&:to_query_string)
             case node
             when Nodes::Field
-              (fields[node.alias || node.name] ||= []) << Contribution.new(node, ctx, conditional, parent)
+              (fields[node.alias || node.name] ||= []) << Contribution.new(node, ctx, conditions, parent)
             when Nodes::InlineFragment
               type = node.type ? @schema.get_type(node.type.name) : parent
               next unless applies.call(type)
 
               inner = ctx && covers?(type, ctx.type) ? ctx : nil
-              walk(node.selections, applies, inner, conditional, type, fields, includes)
+              walk(node.selections, applies, inner, conditions, type, fields, includes)
             when Nodes::FragmentSpread
               definition = @fragments.fetch(node.name)
               type = @schema.get_type(definition.type.name)
               next unless applies.call(type)
 
               # A conditional spread may be absent, so the class cannot promise the fragment's interface.
-              inner = conditional ? nil : Ctx.new(fragment_const(node.name), type)
+              inner = conditions.any? ? nil : Ctx.new(fragment_const(node.name), type)
               includes << inner.const if inner && !includes.include?(inner.const)
-              walk(definition.selections, applies, inner, conditional, type, fields, includes)
+              walk(definition.selections, applies, inner, conditions, type, fields, includes)
             end
           end
         end
@@ -198,19 +206,32 @@ module GraphqlRbs
                    scalar_leaf(unwrapped)
                  end
           type = wrap(definition.type) { leaf }
-          type = Nullable.new(type) if contributions.all?(&:conditional) && !type.is_a?(Nullable)
+          type = Nullable.new(type) if contributions.all?(&:conditional?) && !type.is_a?(Nullable)
           Field.new(key:, name: @naming.method_name(key, where), type:, override: false)
         end
 
         def composite(const, type, key, contributions, module_children)
           groups = contributions.map do |c|
             child_ctx = c.ctx && Ctx.new("#{c.ctx.const}::#{@naming.class_name(key, const)}", type)
-            [c.node.selections, child_ctx, false, type]
+            others = contributions.select { |other| c.absent_from?(other) }
+            verify_fragment_holds!(c, others, key)
+            [c.node.selections, child_ctx, others.empty? ? [] : c.conditions, type]
           end
           return fragment_module(const, type, merge(groups, covering(type))) if module_children
           return klass(const, const, type, merge(groups, applies_to(type))) unless type.kind.abstract?
 
           union(const, type, groups)
+        end
+
+        # The fragment's module promises that the object has the fields the fragment selects. Another selection that
+        # makes the object appear without them breaks that promise.
+        def verify_fragment_holds!(contribution, others, key)
+          return if contribution.ctx.nil? || others.all? { |other| other.ctx == contribution.ctx }
+
+          node = contribution.node
+          raise Error, "#{node.filename}:#{node.line}:#{node.col}: #{key} is under @include or @skip in a fragment " \
+                       "and is also selected outside it, so the object may lack the fragment's fields; " \
+                       "put the directive on the fragment spread or use another alias"
         end
 
         def union(const, type, groups)
@@ -234,7 +255,7 @@ module GraphqlRbs
         def signature(merged)
           [merged.includes, merged.fields.transform_values do |cs|
             cs.map do |c|
-              [c.node.object_id, c.ctx, c.conditional]
+              [c.node.object_id, c.ctx, c.conditions]
             end
           end]
         end

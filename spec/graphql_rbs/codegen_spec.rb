@@ -176,6 +176,13 @@ RSpec.describe GraphqlRbs::Codegen do
       )
     end
 
+    it "rejects a fragment's conditional object that another selection makes appear without the fragment's fields" do
+      operations = { "q.graphql" => "query Q($x: Boolean!) { user { ...F best { id } } }\n" \
+                                    "fragment F on User { best @include(if: $x) { name } }\n" }
+      message = error_for(operations, "type Query { user: User }\ntype User { id: ID! name: String! best: User }\n")
+      expect(message).to start_with("ops/q.graphql:2:22: best is under @include or @skip in a fragment")
+    end
+
     it "rejects two response keys that map to the same Ruby name" do
       message = error_for({ "q.graphql" => "query Q { user(id: 1) { fooBar foo_bar } }\n" }, schema)
       expect(message).to eq("Api::Q::User: more than one field maps to the Ruby name foo_bar")

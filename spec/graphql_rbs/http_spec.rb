@@ -58,4 +58,92 @@ RSpec.describe GraphqlRbs::HTTP do
         .to raise_error(GraphqlRbs::HTTPError) { |e| expect([e.status, e.body]).to eq([502, "<html>oops</html>"]) }
     end
   end
+
+  describe "keep_alive" do
+    # Answers every request with the number of the connection it came on and the operation name.
+    def serve_connections(requests_per_connection: nil)
+      server = TCPServer.new("127.0.0.1", 0)
+      thread = Thread.new do
+        (1..).each do |number|
+          socket = server.accept
+          Thread.new { answer(socket, number, requests_per_connection) }
+        end
+      rescue IOError
+        nil
+      end
+      yield "http://127.0.0.1:#{server.addr[1]}/graphql"
+    ensure
+      server&.close
+      thread&.join(5)
+    end
+
+    def answer(socket, number, limit)
+      served = 0
+      while (head = socket.gets("\r\n\r\n"))
+        name = JSON.parse(socket.read(head[/^content-length: (\d+)/i, 1].to_i))["operationName"]
+        break if name == "Drop"
+
+        sleep 0.05 if name == "Slow"
+        body = JSON.generate({ "data" => [number, name] })
+        socket.write("HTTP/1.1 200 OK\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}")
+        break if (served += 1) == limit
+      end
+    rescue IOError, SystemCallError
+      nil
+    ensure
+      socket.close
+    end
+
+    def connection(client, name = "Q") = client.post("{ a }", name, {}).fetch("data").first
+
+    it "opens a connection per request by default and reuses it when set" do
+      serve_connections do |url|
+        fresh = described_class.new(url)
+        expect(Array.new(3) { connection(fresh) }).to eq([1, 2, 3])
+        reused = described_class.new(url, keep_alive: 5)
+        expect(Array.new(3) { connection(reused) }).to eq([4, 4, 4])
+      end
+    end
+
+    it "reconnects when the connection has been idle too long or the server closed it" do
+      serve_connections(requests_per_connection: 2) do |url|
+        client = described_class.new(url, keep_alive: 0.2)
+        expect(connection(client)).to eq(1)
+        sleep 0.3
+        expect(connection(client)).to eq(2)
+        expect(connection(client)).to eq(2)
+        sleep 0.05
+        expect(connection(client)).to eq(3)
+      end
+    end
+
+    it "does not send an operation again after a failure, nor reuse the failed connection" do
+      serve_connections do |url|
+        client = described_class.new(url, keep_alive: 5)
+        connection(client)
+        expect { client.post("{ a }", "Drop", {}) }.to raise_error(EOFError)
+        expect(connection(client)).to eq(2)
+      end
+    end
+
+    it "gives concurrent threads connections of their own" do
+      serve_connections do |url|
+        client = described_class.new(url, keep_alive: 5)
+        names = Array.new(4) do
+          Thread.new { Array.new(5) { client.post("{ a }", "Slow", {}).fetch("data") } }
+        end.flat_map(&:value)
+        expect(names.map(&:last).uniq).to eq(["Slow"])
+        expect(names.map(&:first).uniq.size).to eq(4)
+      end
+    end
+
+    it "does not share a connection with a forked child" do
+      serve_connections do |url|
+        client = described_class.new(url, keep_alive: 5)
+        connection(client)
+        child = IO.popen("-") { |io| io ? io.read : print(connection(client)) }
+        expect([child, connection(client)]).to eq(["2", 1])
+      end
+    end
+  end
 end

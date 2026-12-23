@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
+
 ### Changed
 
 - Decoding a response is about twice as fast: error paths are built only when decoding fails. `from_h` no longer takes a path argument

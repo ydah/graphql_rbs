@@ -69,10 +69,18 @@ module GraphqlRbs
     @uri: URI::Generic
     @headers: ^() -> Hash[String, String]
     @timeout: Numeric
-    def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?timeout: Numeric) -> void
+    @keep_alive: Numeric?
+    @idle: Array[untyped]
+    @idle_pid: Integer
+    @lock: Mutex
+    def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?timeout: Numeric, ?keep_alive: Numeric?) -> void
 
     private
 
+    # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
+    def send_request: (untyped request) -> untyped
+    def checkout: () -> untyped
+    def connect: () -> untyped
     def parse: (Integer status, String body) -> Hash[String, untyped]
   end
 

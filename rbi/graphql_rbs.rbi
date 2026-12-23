@@ -128,10 +128,11 @@ module GraphqlRbs
       params(
         url: T.any(String, URI::Generic),
         headers: T.proc.returns(T::Hash[String, String]),
-        timeout: Numeric
+        timeout: Numeric,
+        keep_alive: T.nilable(Numeric)
       ).void
     end
-    def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil)); end
+    def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil), keep_alive: nil); end
   end
 
   module Scalars

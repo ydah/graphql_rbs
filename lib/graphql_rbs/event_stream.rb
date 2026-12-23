@@ -15,11 +15,13 @@ module GraphqlRbs
     # has a type and no data, because some servers send "complete" that way.
     #: (String chunk) { (String, String) -> void } -> void
     def feed(chunk, &block)
-      return if chunk.empty?
+      # Only the new chunk is searched, so that the time for a large event grows with its size and not its square.
+      *lines, rest = chunk.b.split("\n", -1)
+      @buffer << (lines.first || rest.to_s)
+      return if lines.empty?
 
-      @buffer << chunk.b
-      *lines, rest = @buffer.split("\n", -1)
-      @buffer = rest.to_s
+      lines[0] = @buffer
+      @buffer = +rest.to_s
       lines.each do |line|
         line = line.delete_suffix("\r").force_encoding(Encoding::UTF_8)
         next field(line) unless line.empty?

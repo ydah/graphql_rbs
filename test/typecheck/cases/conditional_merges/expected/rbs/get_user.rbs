@@ -38,6 +38,7 @@ module Api
         end
 
         include Api::Fragments::AuthorCard
+        include Api::Fragments::Name
         attr_reader name: String
         attr_reader best: Api::GetUser::Org::Owner::Best?
         def initialize: (name: String, best: Api::GetUser::Org::Owner::Best?) -> void

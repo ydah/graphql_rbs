@@ -8,7 +8,8 @@ module GraphqlRbs
       List = Data.define(:of)
       Nullable = Data.define(:of)
 
-      # override: an included fragment module declares the same reader (abstract), so this one implements it.
+      # override: an included fragment module declares the same reader (abstract). A class implements it; a fragment
+      # module sets this only when it narrows the type.
       Field = Data.define(:key, :name, :type, :override)
       Klass = Data.define(:const, :fields, :includes, :children)
       # variants: [[typename, Klass]]; fallback: the class for possible types with nothing type-specific selected.
@@ -59,6 +60,29 @@ module GraphqlRbs
         ordered
       end
 
+      # Clears override on the readers a fragment module declares with the type an included module already gives them.
+      def self.keep_narrowing_overrides(fragments)
+        modules = {}
+        index = ->(node) { (modules[node.const] = node).children.each(&index) }
+        fragments.each(&index)
+        clear = lambda do |node|
+          fields = node.fields.map do |f|
+            f.with(override: f.override && rbs(inherited_reader(modules, node, f.key).type) != rbs(f.type))
+          end
+          node.with(fields:, children: node.children.map(&clear))
+        end
+        fragments.map(&clear)
+      end
+
+      def self.inherited_reader(modules, node, key)
+        node.includes.reverse_each do |const|
+          included = modules.fetch(const)
+          reader = included.fields.find { |f| f.key == key } || inherited_reader(modules, included, key)
+          return reader if reader
+        end
+        nil
+      end
+
       # A selection seen while merging a selection set. ctx is the fragment module that declares the field (nil when
       # no module does); conditions are the @include and @skip directives it depends on, none when it is always
       # present in the object; parent is the type the field was selected on.
@@ -90,7 +114,8 @@ module GraphqlRbs
           operations = @operations.map { |op| operation(op, printed) }.sort_by(&:file)
           check_operation_names(operations)
           fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
-          Program.new(types: @types.values.sort_by(&:const), fragments: IR.dependency_order(fragments), operations:)
+          Program.new(types: @types.values.sort_by(&:const), operations:,
+                      fragments: IR.keep_narrowing_overrides(IR.dependency_order(fragments)))
         ensure
           @naming.warnings.uniq!
         end

@@ -11,11 +11,16 @@ module Api
       def best: () -> Api::Fragments::Badge::Best?
     end
 
+    module Name
+      def name: () -> String
+    end
+
     module AuthorCard
       module Best
         include Api::Fragments::Badge
       end
 
+      include Api::Fragments::Name
       def name: () -> String
       def best: () -> Api::Fragments::AuthorCard::Best?
     end

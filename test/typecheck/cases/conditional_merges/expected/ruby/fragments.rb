@@ -23,7 +23,16 @@ module Api
     end
 
     # @interface
+    module Name
+      # @abstract
+      #: -> String
+      def name = super
+    end
+
+    # @interface
     module AuthorCard
+      include Api::Fragments::Name
+
       # @interface
       module Best
         include Api::Fragments::Badge

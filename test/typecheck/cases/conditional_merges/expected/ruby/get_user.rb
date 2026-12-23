@@ -35,6 +35,7 @@ module Api
       }
 
       fragment AuthorCard on User {
+        ...Name
         name
         best {
           ...Badge
@@ -46,6 +47,10 @@ module Api
         best @include(if: $detail) {
           id
         }
+      }
+
+      fragment Name on User {
+        name
       }
     GRAPHQL
     OPERATION_NAME = "getUser" #: String
@@ -99,6 +104,7 @@ module Api
     class Org < GraphqlRbs::Object
       class Owner < GraphqlRbs::Object
         include Api::Fragments::AuthorCard
+        include Api::Fragments::Name
 
         class Best < GraphqlRbs::Object
           include Api::Fragments::AuthorCard::Best

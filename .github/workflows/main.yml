@@ -53,3 +53,5 @@ jobs:
           bundler-cache: true
       - name: Type-check generated code with Steep and the pinned Sorbet
         run: bundle exec rake typecheck
+      - name: Check generated clients for random schemas
+        run: bundle exec rake fuzz

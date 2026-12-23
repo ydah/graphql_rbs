@@ -264,6 +264,7 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 bin/setup
 bundle exec rake               # specs and RuboCop
 bundle exec rake typecheck     # regenerates every case under test/typecheck/cases and runs Steep, Sorbet and good.rb
+bundle exec rake fuzz          # checks clients for random schemas against graphql-ruby; SEEDS=1..200 chooses them
 bundle exec rake real_schema   # downloads GitHub's public schema and checks test/real_schema
 bundle exec ruby benchmark/decode.rb   # times decoding a response; pass other checkouts' lib directories to compare
 ```

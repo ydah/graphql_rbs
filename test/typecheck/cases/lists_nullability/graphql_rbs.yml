@@ -5,6 +5,8 @@ namespace: Shop::Client
 output:
   ruby: expected/ruby
   rbs: expected/rbs
+  rbi: expected/rbi
+sorbet_sigil: "true"
 enum_unknown: raise
 scalars:
   Date: { coder: "GraphqlRbs::Scalars::ISO8601Date", type: "Date" }

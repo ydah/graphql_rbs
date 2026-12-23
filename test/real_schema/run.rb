@@ -22,7 +22,9 @@ module RealSchema
     puts format("generated %<n>d files in %<s>.2fs", n: output.files.values.sum(&:size),
                                                      s: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
     failures = Typecheck.compare("steep", Typecheck.steep(DIR), []) +
-               Typecheck.compare("sorbet", Typecheck.sorbet(DIR, sorbet_files), []) + run_good
+               %w[ruby/*.rb rbi/*.rbi].flat_map do |types|
+                 Typecheck.compare("sorbet", Typecheck.sorbet(DIR, sorbet_files(types)), [])
+               end + run_good
     failures.each { |f| warn f }
     failures
   end
@@ -32,10 +34,10 @@ module RealSchema
     File.write(SCHEMA, Net::HTTP.get_response(URI(SCHEMA_URL)).tap(&:value).body)
   end
 
-  def sorbet_files
+  def sorbet_files(types)
     [File.join(Typecheck::ROOT, "rbi/graphql_rbs.rbi"),
      File.join(Typecheck::ROOT, "test/typecheck/support/fake_client.rb"),
-     *Dir[File.join(Typecheck::ROOT, "tmp/github/ruby/*.rb")], File.join(DIR, "good.rb")]
+     *Dir[File.join(Typecheck::ROOT, "tmp/github", types)], File.join(DIR, "good.rb")]
   end
 
   def run_good

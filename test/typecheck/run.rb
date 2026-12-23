@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # For each case under cases/: the generator must reproduce expected/, Steep and Sorbet must accept the generated code
-# and good.rb, bad.rb must report exactly expected_errors.yml (an entry may name one checker only, as Sorbet reports
-# some mistakes once per union component), and good.rb must run. The runtime is type-checked too.
+# and good.rb (Sorbet once with the RBS comments and once with the RBI files), bad.rb must report exactly
+# expected_errors.yml (an entry may name one checker only, as Sorbet reports some mistakes once per union component),
+# and good.rb must run. The runtime is type-checked too.
 require "open3"
 require "yaml"
 
@@ -32,9 +33,12 @@ module Typecheck
   def check_case(dir)
     expected = YAML.load_file(File.join(dir, "expected_errors.yml"))
     files = [File.join(ROOT, "rbi/graphql_rbs.rbi"), File.join(__dir__, "support/fake_client.rb"),
-             *Dir[File.join(dir, "expected/ruby/*.rb")], File.join(dir, "good.rb"), File.join(dir, "bad.rb")]
-    generated(dir) + compare("steep", steep(dir), expected) + compare("sorbet", sorbet(dir, files), expected) +
-      run_good(dir)
+             File.join(dir, "good.rb"), File.join(dir, "bad.rb")]
+    generated(dir) + compare("steep", steep(dir), expected) +
+      %w[ruby/*.rb rbi/*.rbi].flat_map do |types|
+        failures = compare("sorbet", sorbet(dir, Dir[File.join(dir, "expected", types)] + files), expected)
+        failures.map { |f| "with #{types}: #{f}" }
+      end + run_good(dir)
   end
 
   def generated(dir)

@@ -5,3 +5,5 @@ namespace: GitHubClient
 output:
   ruby: expected/ruby
   rbs: expected/rbs
+  rbi: expected/rbi
+sorbet_sigil: "true"

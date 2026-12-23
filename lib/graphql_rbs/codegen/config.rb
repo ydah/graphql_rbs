@@ -4,8 +4,8 @@ require "yaml"
 
 module GraphqlRbs
   module Codegen
-    Config = Data.define(:root, :schema, :documents, :namespace, :ruby_out, :rbs_out, :sorbet_sigil, :enum_unknown,
-                         :scalars, :persisted_documents) do
+    Config = Data.define(:root, :schema, :documents, :namespace, :ruby_out, :rbs_out, :rbi_out, :sorbet_sigil,
+                         :enum_unknown, :scalars, :persisted_documents) do
       def self.load(path)
         raw = YAML.safe_load_file(path) || {}
         raise Error, "#{path}: expected a mapping" unless raw.is_a?(Hash)
@@ -25,9 +25,12 @@ module GraphqlRbs
 
         { schema: raw["schema"], documents: Array(raw["documents"]), namespace: raw["namespace"],
           ruby_out: raw["output"]["ruby"], rbs_out: raw["output"]["rbs"],
-          sorbet_sigil: raw.fetch("sorbet_sigil", "true").to_s, enum_unknown:,
+          rbi_out: raw["output"]["rbi"], sorbet_sigil: sorbet_sigil(raw), enum_unknown:,
           persisted_documents: persisted, scalars: parse_scalars(raw.fetch("scalars", {}), fail_with) }
       end
+
+      # With RBI files Sorbet need not read the generated Ruby files, which only have types for its RBS comments.
+      def self.sorbet_sigil(raw) = raw.fetch("sorbet_sigil", raw["output"]["rbi"] ? "ignore" : "true").to_s
 
       def self.missing_keys(raw)
         %w[schema documents namespace output].reject { |key| raw[key] } +

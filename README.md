@@ -37,7 +37,8 @@ namespace: GitHubClient              # required
 output:
   ruby: lib/generated/github_client
   rbs: sig/generated/github_client
-sorbet_sigil: "true"                 # the `# typed:` sigil of generated Ruby files
+  rbi: sorbet/rbi/github_client      # optional; see Sorbet
+sorbet_sigil: "true"                 # the `# typed:` sigil of generated Ruby files; "ignore" when output.rbi is set
 enum_unknown: value                  # value (default) or raise
 persisted_documents: config/persisted.json   # optional; see Persisted documents
 scalars:
@@ -130,11 +131,22 @@ The generated code follows these rules:
 - A nullable variable or input field accepts nil to omit it, or `GraphqlRbs::NULL` to send an explicit `null`.
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this.
 
-`GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`. When you need retries or another transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
+`GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`.
+
+To use Faraday's middleware and adapters, pass a connection whose URL is the endpoint:
+
+```ruby
+connection = Faraday.new("https://api.github.com/graphql") { |f| f.request(:authorization, "Bearer", -> { token }) }
+client = GraphqlRbs::Faraday.new(connection)
+```
+
+faraday-retry does not retry a `POST` unless its `methods:` option includes `:post`, and then it also sends mutations again.
+
+For any other transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
 
 #### Persisted documents
 
-With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server. Servers differ in how a client names a document, so override `payload` to send what yours expects:
+With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server. Servers differ in how a client names a document, so override `payload`, which `HTTP` and `Faraday` share, to send what yours expects:
 
 ```ruby
 class PersistedHTTP < GraphqlRbs::HTTP
@@ -167,7 +179,11 @@ client.calls(GitHubClient::ActorQuery) # => [{ "id" => "1" }]
 
 ### Sorbet
 
-Sorbet reads the generated RBS comments only with these two options. Without them, every generated type is `T.untyped`.
+Sorbet can take the generated types from RBI files or from the RBS comments in the generated Ruby files.
+
+RBI files need no Sorbet options. Set `output.rbi` to a directory that Sorbet reads. The generated Ruby files then become `# typed: ignore`, so that Sorbet reads the RBI files only. The files declare signatures without `sorbet-runtime`, which your app does not need for them.
+
+The RBS comments need these two options. Without them, every generated type is `T.untyped`.
 
 ```
 # sorbet/config
@@ -201,11 +217,10 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 | Steep | 2.2.0 |
 | sorbet-static | 0.6.13798. CI pins this version, and a weekly job also runs the latest version |
 
-## Limitations in v0.1
+## Limitations
 
 - Queries and mutations only. Subscriptions, `@defer`, `@stream`, and file uploads are not supported.
 - Every operation must have a name.
-- Sorbet types come from RBS comments only. Generating RBI files is planned for v0.2.
 - Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.
 

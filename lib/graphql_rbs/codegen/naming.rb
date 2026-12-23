@@ -28,7 +28,7 @@ module GraphqlRbs
 
       def initialize(config)
         @warnings = []
-        @signature_constants = (SIGNATURE_CONSTANTS + [config.namespace.split("::").first] +
+        @signature_constants = (SIGNATURE_CONSTANTS + [config.namespace.split("::").first, *("T" if config.rbi_out)] +
                                 config.scalars.values.flat_map { |s| s[:type].scan(/\b[A-Z]\w*/) }).to_set
         @reserved_constants = @signature_constants | RESERVED_CONSTANTS
       end

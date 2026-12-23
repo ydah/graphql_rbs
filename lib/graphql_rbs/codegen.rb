@@ -15,6 +15,7 @@ require_relative "codegen/naming"
 require_relative "codegen/ir"
 require_relative "codegen/ruby_emitter"
 require_relative "codegen/rbs_emitter"
+require_relative "codegen/rbi_emitter"
 require_relative "codegen/writer"
 require_relative "codegen/cli"
 
@@ -25,7 +26,7 @@ module GraphqlRbs
     Output = Data.define(:files, :warnings)
 
     # Returns every generated file as { "ruby" => { "name.rb" => source }, "rbs" => { "name.rbs" => source } }, plus
-    # { "persisted" => { path => json } } when the config asks for it.
+    # { "rbi" => { "name.rbi" => source } } and { "persisted" => { path => json } } when the config asks for them.
     def self.generate(config)
       schema = SchemaLoader.load(File.join(config.root, config.schema))
       sources = DocumentLoader.load(config.root, config.documents)
@@ -33,10 +34,15 @@ module GraphqlRbs
       Validator.validate!(schema, document, config)
       naming = Naming.new(config)
       program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
+      Output.new(files: emit(program, config), warnings: naming.warnings)
+    end
+
+    def self.emit(program, config)
       files = { "ruby" => RubyEmitter.new(config).emit(program), "rbs" => RbsEmitter.new(config).emit(program) }
       verify_syntax!(files)
+      files["rbi"] = RbiEmitter.new(config).emit(program) if config.rbi_out
       files["persisted"] = { config.persisted_documents => persisted(program) } if config.persisted_documents
-      Output.new(files:, warnings: naming.warnings)
+      files
     end
 
     # Maps the SHA-256 of each operation's DOCUMENT to the document, in the shape servers import.

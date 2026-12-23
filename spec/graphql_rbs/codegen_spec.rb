@@ -202,6 +202,42 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
+  describe "RBI files" do
+    let(:config) do
+      project(@dir, { "user.graphql" => query.sub("UserQuery", "T") }, schema,
+              "output" => { "ruby" => "gen", "rbs" => "sig/gen", "rbi" => "rbi/gen" })
+    end
+
+    it "are written, checked and removed like the others, and leave the Ruby files to them" do
+      expect(cli("generate", "-c", config).first).to eq(0)
+      expect(File.read(File.join(@dir, "gen/t.rb"))).to start_with("# typed: ignore\n")
+      path = File.join(@dir, "rbi/gen/t.rbi")
+      expect(Prism.parse(File.read(path))).to be_success
+
+      File.write(path.sub("t.rbi", "old.rbi"), File.read(path))
+      File.write(path, "")
+      status, out, = cli("check", "-c", config)
+      expect([status, out]).to match([1, %r{\A--- rbi/gen/t.rbi.*^stale: rbi/gen/old.rbi$}m])
+      cli("generate", "-c", config)
+      expect(Dir.children(File.dirname(path))).to eq(["t.rbi"])
+    end
+
+    it "keep generated constants from shadowing Sorbet's T" do
+      expect(cli("generate", "-c", config).last).to include("T_")
+      expect(File.read(File.join(@dir, "rbi/gen/t.rbi"))).to include("class T_\n")
+    end
+
+    it "translate every RBS type a scalar may be configured with" do
+      {
+        "Array[String?]" => "T::Array[T.nilable(String)]", "Hash[Symbol, bool]" => "T::Hash[Symbol, T::Boolean]",
+        "(Integer | Float)?" => "T.nilable(T.any(Integer, Float))", "untyped?" => "T.untyped",
+        "[String, Foo::Bar]" => "[String, Foo::Bar]", "Money[Integer]" => "Money[Integer]", "nil" => "NilClass",
+        "Comparable & _Each[String]" => "T.all(Comparable, T.untyped)", "singleton(Foo)" => "T.class_of(Foo)",
+        '"a" | "b" | 1' => "T.any(String, Integer)", "true" => "TrueClass", "^() -> void" => "T.untyped"
+      }.each { |rbs, sorbet| expect(GraphqlRbs::Codegen::RbiEmitter.type(rbs)).to eq(sorbet) }
+    end
+  end
+
   it "writes and checks the persisted documents by the SHA-256 of DOCUMENT" do
     namespace = "Persisted#{SecureRandom.hex(4)}"
     config = project(@dir, { "user.graphql" => query }, schema, "namespace" => namespace,

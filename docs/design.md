@@ -278,7 +278,7 @@ GraphQL では、変数を省くことと、null を明示して送ることは�
 | `GraphqlRbs::Object` | 生成クラスの基底。`to_h`、`==`、`deconstruct_keys` を持つ。インスタンスは凍結する |
 | `GraphqlRbs::Client` | 送信の境界。`post(document, operation_name, variables)` で応答の Hash を返す |
 | `GraphqlRbs::HTTP` | Net::HTTP で送る既定の実装。エンドポイント、ヘッダーを返す Proc、タイムアウトを受け取る。再試行はしない。`keep_alive:` に秒数を渡すと、接続を再利用する |
-| `GraphqlRbs::Faraday` | Faraday が読み込まれているときだけ使える実装（v0.2） |
+| `GraphqlRbs::Faraday` | Faraday の接続を受け取って送る実装。接続の URL をエンドポイントとする。ヘッダー、再試行、タイムアウトは接続側に任せる。Faraday の定数を参照しないので、runtime の依存には加えない |
 | エラーのクラス | `ResponseError`、`HTTPError`、`DecodeError`、`UnknownTypename` |
 | `GraphqlRbs::Scalars` | 同梱のコーデック |
 | `GraphqlRbs::NULL` | 明示の null を表す番兵 |
@@ -297,8 +297,10 @@ flowchart LR
   Transform --> IR["中間表現<br/>選択セットの型"]
   IR --> Ruby["Ruby の出力<br/>Sorbet の RBS コメント"]
   IR --> RBS["RBS の出力"]
+  IR --> RBI["RBI の出力<br/>（任意）"]
   Ruby --> Write["書き込み / check"]
   RBS --> Write
+  RBI --> Write
 ```
 
 1. 設定ファイルを読む
@@ -307,7 +309,7 @@ flowchart LR
 4. `schema.validate(document)` で照合する。加えて、本 Gem 独自の規則を確かめる。操作名があること、操作名と fragment 名が重複しないこと、カスタムスカラーのコーデックが設定されていること
 5. union と interface の選択セットに `__typename` を追加する。追加した文書を印字し、生成コードの `DOCUMENT` 定数にする。サーバーに送るのはこの文書である
 6. 中間表現を作る。具象型ごとに、インライン fragment と名前付き fragment のフィールドを合わせる。合わせられるかの判定は、照合のときの graphql-ruby の規則（FieldsWillMerge）に任せる
-7. 中間表現から、Ruby と RBS を出す。出力は、同じ入力なら常に同じ文字列になるようにする（並び順を固定し、日時を入れない）
+7. 中間表現から、Ruby と RBS を出す。設定に `output.rbi` があれば RBI も出す。出力は、同じ入力なら常に同じ文字列になるようにする（並び順を固定し、日時を入れない）
 8. `generate` ではファイルに書き込む。書き込みは一時ファイルに書いてから置き換える。`check` では書き込まずに比べ、差があれば差分を表示して終了コード 1 で終わる
 
 生成するのは、操作が実際に使う型だけにする。スキーマ全体の型は出さないので、大きなスキーマでも生成物は小さく保てる。
@@ -323,7 +325,8 @@ namespace: GitHubClient
 output:
   ruby: lib/generated/github_client
   rbs: sig/generated/github_client
-sorbet_sigil: "true"
+  rbi: sorbet/rbi/github_client # 省略できる。Sorbet 用の RBI を書き出す
+sorbet_sigil: "true"       # 省略すると true。output.rbi があれば ignore
 enum_unknown: value        # value（未知の値のインスタンス）か raise
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
@@ -332,7 +335,7 @@ persisted_documents: config/persisted.json # 省略できる。文書の SHA-256
 
 生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Zeitwerk の命名規則に合わせる手間を省くため、v0.1 ではこの方式で読み込んでもらう。
 
-`persisted_documents` の対応表は、`DOCUMENT` 定数の SHA-256 をキー、本文を値にした JSON である。ハッシュは実行時に `DOCUMENT` から計算できるので、生成コードには定数を足さない。送り方はサーバーごとに違う（`documentId`、`extensions.persistedQuery` など）ため、`GraphqlRbs::HTTP#payload` を上書きして合わせてもらう。設定を外したとき、書き出し済みの対応表は削除しない（生成物の印を JSON に入れられないため）。
+`persisted_documents` の対応表は、`DOCUMENT` 定数の SHA-256 をキー、本文を値にした JSON である。ハッシュは実行時に `DOCUMENT` から計算できるので、生成コードには定数を足さない。送り方はサーバーごとに違う（`documentId`、`extensions.persistedQuery` など）ため、`GraphqlRbs::HTTP` か `GraphqlRbs::Faraday` の `payload` を上書きして合わせてもらう。設定を外したとき、書き出し済みの対応表は削除しない（生成物の印を JSON に入れられないため）。
 
 ## 11. Rails との統合
 
@@ -369,14 +372,14 @@ graph_weaver の最新版は、2026-12-20 に RubyGems の API で確かめた�
 | 版 | 内容 | 完了の条件 |
 |---|---|---|
 | v0.1 | クエリとミューテーション、§6.2 の型の対応、名前付き fragment、Ruby と RBS の出力、Net::HTTP、`generate` と `check` | 型の検査のテストが Steep と Sorbet の両方で成功する |
-| v0.2 | 入力オブジェクトと明示の null、文書の対応表、Faraday、Railtie、StubClient、Sorbet 用に RBI を出す方式 | 実在のスキーマのテストが成功する |
+| v0.2 | 入力オブジェクトと明示の null、文書の対応表、Faraday、Railtie、StubClient、Sorbet 用に RBI を出す方式 | 実在のスキーマのテストが成功する。2026-12-23 にすべて実装した（未リリース） |
 | v0.3 | 購読（案2と組み合わせる）、準備データの自動生成の検討 | 利用者の要望を見て範囲を決める |
 
 ## 16. リスクと対策
 
 | リスク | 影響 | 対策 |
 |---|---|---|
-| Sorbet の RBS コメントは実験的な機能で、予告なく変わるか、なくなる可能性がある[3] | Sorbet 向けの生成物で、型の検査が失敗するようになる | CI で版を固定し、最新版の週次のテストで変化に早く気づく。v0.2 で、`sig {}` を書いた RBI を出す方式を用意する |
+| Sorbet の RBS コメントは実験的な機能で、予告なく変わるか、なくなる可能性がある[3] | Sorbet 向けの生成物で、型の検査が失敗するようになる | CI で版を固定し、最新版の週次のテストで変化に早く気づく。`output.rbi` を設定すれば、`sig {}` を書いた RBI に切り替えられる |
 | Steep と RBS の版の差 | 生成した `.rbs` が、利用者の版で読めない | CI で rbs の対応範囲を固定し、README に書く |
 | 名前の衝突 | 読み出しメソッドが既存のメソッドを上書きする | §7 の規則で名前を変え、警告を出す |
 | enum の値の追加 | 生成後に増えた値で例外になる | §6.3 の未知の値のインスタンスを既定にする（§17） |
@@ -391,7 +394,7 @@ v0.1 の実装（2026-12-20）で、次のとおり決めた。
 | Gem 名 | `graphql_rbs` と `graphql_rbs-codegen`、ほか | `graphql_rbs` と `graphql_rbs-codegen` | 推奨どおり。2026-12-20 に `gem search -r` で、どちらの名前も RubyGems にないことを確かめた |
 | enum の未知の値 | 未知の値のインスタンスを返す / 例外にする | 未知の値のインスタンスを既定にし、`enum_unknown: raise` で `GraphqlRbs::UnknownEnumValue` を上げる方式も選べる | 推奨どおり。サーバーが値を足しても、利用側の既存のコードが例外で止まらない |
 | 明示の null の表し方 | 番兵 `GraphqlRbs::NULL` / 入力ごとに「設定済み」の印を持つクラス | 番兵 `GraphqlRbs::NULL`。v0.2 の予定を前倒しして v0.1 に入れた | 推奨どおり。入力オブジェクトの省略できるフィールドと変数の型は `(T \| GraphqlRbs::Null)?` になる。nil は省略、NULL は JSON の null。GitHub のミューテーションはどれも入力オブジェクトを取るので、v0.1 で入力オブジェクトも生成する |
-| Sorbet 向けの出し方 | RBS コメント / RBI | v0.1 は RBS コメント。ランタイムの型は gem の `rbi/` で提供する | 推奨どおり。生成物の RBI 出力は v0.2 で検討する |
+| Sorbet 向けの出し方 | RBS コメント / RBI | v0.1 は RBS コメント。ランタイムの型は gem の `rbi/` で提供する | 推奨どおり。2026-12-23 に、`output.rbi` で RBI も出せるようにした。型は設定で任意の RBS を書けるので、rbs gem で読んでから Sorbet の記法に変換する。Sorbet で表せない型（Proc、RBS の interface など）は `T.untyped` にする。RBI を出すとき、生成した Ruby は `# typed: ignore` にして、型の定義元を RBI だけにする |
 | 生成物の読み込み | `index.rb` / Zeitwerk | `index.rb` | 推奨どおり |
 | 名前空間の既定 | 設定を必須にする / 既定の名前を持つ | 必須にする | 推奨どおり。`Foo::Bar` の形も受け付ける |
 

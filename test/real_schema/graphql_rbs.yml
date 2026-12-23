@@ -5,6 +5,8 @@ namespace: GitHubClient
 output:
   ruby: ../../tmp/github/ruby
   rbs: ../../tmp/github/rbs
+  rbi: ../../tmp/github/rbi
+sorbet_sigil: "true"
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
   URI: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }

@@ -18,6 +18,7 @@ module GraphqlRbs
       Enum = Data.define(:const, :values)
       Argument = Data.define(:key, :name, :type, :optional)
       InputObject = Data.define(:const, :fields)
+      # document is the exact value of the generated DOCUMENT constant, which always ends with one newline.
       Operation = Data.define(:const, :name, :file, :source, :document, :variables, :data, :children)
       Program = Data.define(:types, :fragments, :operations)
 
@@ -135,7 +136,7 @@ module GraphqlRbs
           used = used_fragments(op.selections).sort
           text = Nodes::Document.new(definitions: [printed.fetch(op.name), *used.map { |n| printed.fetch(n) }])
           Operation.new(const:, name: op.name, file: @naming.snake(op.name), source: op.filename,
-                        document: text.to_query_string, variables: variables(op, const),
+                        document: "#{text.to_query_string.chomp}\n", variables: variables(op, const),
                         data: data.with(children: []), children: data.children)
         end
 

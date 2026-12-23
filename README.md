@@ -39,6 +39,7 @@ output:
   rbs: sig/generated/github_client
 sorbet_sigil: "true"                 # the `# typed:` sigil of generated Ruby files
 enum_unknown: value                  # value (default) or raise
+persisted_documents: config/persisted.json   # optional; see Persisted documents
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
   URI: { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }
@@ -130,6 +131,21 @@ The generated code follows these rules:
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this.
 
 `GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`. When you need retries or another transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
+
+#### Persisted documents
+
+With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server. Servers differ in how a client names a document, so override `payload` to send what yours expects:
+
+```ruby
+class PersistedHTTP < GraphqlRbs::HTTP
+  private
+
+  def payload(document, operation_name, variables)
+    { "documentId" => "sha256:#{Digest::SHA256.hexdigest(document)}", "operationName" => operation_name,
+      "variables" => variables }
+  end
+end
+```
 
 ### 4. Test code that calls an operation
 

@@ -41,9 +41,9 @@ module GraphqlRbs
       private
 
       def plan(output)
-        dirs = { "ruby" => @config.ruby_out, "rbs" => @config.rbs_out }
+        dirs = { "ruby" => @config.ruby_out, "rbs" => @config.rbs_out, "persisted" => "" }
         output.files.flat_map do |kind, files|
-          files.map { |name, content| [File.join(@config.root, dirs.fetch(kind), name), content] }
+          files.map { |name, content| [File.join(*[@config.root, dirs.fetch(kind), name].reject(&:empty?)), content] }
         end.to_h
       end
 

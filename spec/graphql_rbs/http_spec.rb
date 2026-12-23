@@ -38,6 +38,18 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "sends the payload a subclass builds" do
+    persisted = Class.new(described_class) do
+      private
+
+      def payload(document, _operation_name, variables) = { "documentId" => document.size, "variables" => variables }
+    end
+    serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
+      persisted.new(url).post("{ a }", "Q", { "x" => 1 })
+      expect(JSON.parse(requests.first.last)).to eq({ "documentId" => 5, "variables" => { "x" => 1 } })
+    end
+  end
+
   it "connects to an IPv6 literal" do
     skip "no IPv6 loopback" unless Socket.ip_address_list.any?(&:ipv6_loopback?)
 

@@ -5,6 +5,7 @@
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
 - `GraphqlRbs::Testing::StubClient` answers operations with registered responses in tests
 - Rake tasks `graphql_rbs:generate`, `graphql_rbs:check` and `graphql_rbs:schema:fetch`, added to Rails apps by a Railtie
+- `persisted_documents` in the config writes the documents by their SHA-256, and `GraphqlRbs::HTTP#payload` can be overridden to send the hash
 - `graphql-rbs schema fetch` without `-o` writes to the schema file named in the config
 
 ### Changed

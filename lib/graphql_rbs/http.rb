@@ -29,12 +29,18 @@ module GraphqlRbs
       request["Content-Type"] = "application/json"
       request["Accept"] = "application/graphql-response+json, application/json"
       @headers.call.each { |name, value| request[name] = value }
-      request.body = JSON.generate({ "query" => document, "operationName" => operation_name, "variables" => variables })
+      request.body = JSON.generate(payload(document, operation_name, variables))
       response = send_request(request)
       parse(response.code.to_i, response.body.to_s)
     end
 
     private
+
+    # The request body. Override it for a server that takes another shape, such as persisted documents.
+    #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+    def payload(document, operation_name, variables)
+      { "query" => document, "operationName" => operation_name, "variables" => variables }
+    end
 
     # A connection goes back to the idle list only after a complete response, so a failed one is never reused.
     # Net::HTTP reconnects before sending when the connection has been idle too long or the server has closed it.

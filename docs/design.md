@@ -327,10 +327,12 @@ sorbet_sigil: "true"
 enum_unknown: value        # value（未知の値のインスタンス）か raise
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
-persisted_documents: false # true で、文書の SHA-256 と本文の対応表を出す（v0.2）
+persisted_documents: config/persisted.json # 省略できる。文書の SHA-256 と本文の対応表を書き出す
 ```
 
 生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Zeitwerk の命名規則に合わせる手間を省くため、v0.1 ではこの方式で読み込んでもらう。
+
+`persisted_documents` の対応表は、`DOCUMENT` 定数の SHA-256 をキー、本文を値にした JSON である。ハッシュは実行時に `DOCUMENT` から計算できるので、生成コードには定数を足さない。送り方はサーバーごとに違う（`documentId`、`extensions.persistedQuery` など）ため、`GraphqlRbs::HTTP#payload` を上書きして合わせてもらう。設定を外したとき、書き出し済みの対応表は削除しない（生成物の印を JSON に入れられないため）。
 
 ## 11. Rails との統合
 

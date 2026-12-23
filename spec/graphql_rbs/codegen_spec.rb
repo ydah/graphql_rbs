@@ -202,6 +202,22 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
+  it "writes and checks the persisted documents by the SHA-256 of DOCUMENT" do
+    namespace = "Persisted#{SecureRandom.hex(4)}"
+    config = project(@dir, { "user.graphql" => query }, schema, "namespace" => namespace,
+                                                                "persisted_documents" => "config/persisted.json")
+    expect(cli("generate", "-c", config).first).to eq(0)
+    require File.join(@dir, "gen/index")
+    document = Object.const_get(namespace)::UserQuery::DOCUMENT
+    path = File.join(@dir, "config/persisted.json")
+    expect(JSON.parse(File.read(path))).to eq({ Digest::SHA256.hexdigest(document) => document })
+    expect(cli("check", "-c", config).first).to eq(0)
+
+    File.write(path, "{}\n")
+    status, out, = cli("check", "-c", config)
+    expect([status, out]).to match([1, %r{\A--- config/persisted.json \(on disk\)}])
+  end
+
   describe "the Rake tasks" do
     def rake(rakefile, *args)
       File.write(File.join(@dir, "Rakefile"), rakefile)

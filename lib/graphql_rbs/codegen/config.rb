@@ -5,7 +5,7 @@ require "yaml"
 module GraphqlRbs
   module Codegen
     Config = Data.define(:root, :schema, :documents, :namespace, :ruby_out, :rbs_out, :sorbet_sigil, :enum_unknown,
-                         :scalars) do
+                         :scalars, :persisted_documents) do
       def self.load(path)
         raw = YAML.safe_load_file(path) || {}
         raise Error, "#{path}: expected a mapping" unless raw.is_a?(Hash)
@@ -20,12 +20,13 @@ module GraphqlRbs
         fail_with.call("namespace must be a constant path") unless raw["namespace"].match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
         enum_unknown = raw.fetch("enum_unknown", "value")
         fail_with.call("enum_unknown must be value or raise") unless %w[value raise].include?(enum_unknown)
-        fail_with.call("persisted_documents is not supported yet") if raw["persisted_documents"]
+        persisted = raw["persisted_documents"]
+        fail_with.call("persisted_documents must be a path") unless persisted.nil? || persisted.is_a?(String)
 
         { schema: raw["schema"], documents: Array(raw["documents"]), namespace: raw["namespace"],
           ruby_out: raw["output"]["ruby"], rbs_out: raw["output"]["rbs"],
           sorbet_sigil: raw.fetch("sorbet_sigil", "true").to_s, enum_unknown:,
-          scalars: parse_scalars(raw.fetch("scalars", {}), fail_with) }
+          persisted_documents: persisted, scalars: parse_scalars(raw.fetch("scalars", {}), fail_with) }
       end
 
       def self.missing_keys(raw)

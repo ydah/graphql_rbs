@@ -97,7 +97,7 @@ module GraphqlRbs
       def operation(op)
         tag = "GRAPHQL"
         tag += "_" while op.document.lines.any? { |l| l.strip == tag }
-        document = ["DOCUMENT = <<~'#{tag}' #: String", *indent(op.document.chomp.split("\n")), tag,
+        document = ["DOCUMENT = <<~'#{tag}' #: String", *indent(op.document.split("\n")), tag,
                     "OPERATION_NAME = #{op.name.inspect} #: String"]
         ["class #{short(op.const)}",
          *body([document, *op.children.map { |c| child(c) }, klass(op.data), result(op), execute(op)]), "end"]

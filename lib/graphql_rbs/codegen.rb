@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "digest"
 require "graphql"
+require "json"
 require "prism"
 require "rbs"
 require "graphql_rbs"
@@ -22,7 +24,8 @@ module GraphqlRbs
 
     Output = Data.define(:files, :warnings)
 
-    # Returns every generated file as { "ruby" => { "name.rb" => source }, "rbs" => { "name.rbs" => source } }.
+    # Returns every generated file as { "ruby" => { "name.rb" => source }, "rbs" => { "name.rbs" => source } }, plus
+    # { "persisted" => { path => json } } when the config asks for it.
     def self.generate(config)
       schema = SchemaLoader.load(File.join(config.root, config.schema))
       sources = DocumentLoader.load(config.root, config.documents)
@@ -32,7 +35,14 @@ module GraphqlRbs
       program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
       files = { "ruby" => RubyEmitter.new(config).emit(program), "rbs" => RbsEmitter.new(config).emit(program) }
       verify_syntax!(files)
+      files["persisted"] = { config.persisted_documents => persisted(program) } if config.persisted_documents
       Output.new(files:, warnings: naming.warnings)
+    end
+
+    # Maps the SHA-256 of each operation's DOCUMENT to the document, in the shape servers import.
+    def self.persisted(program)
+      documents = program.operations.map(&:document)
+      "#{JSON.pretty_generate(documents.to_h { |d| [Digest::SHA256.hexdigest(d), d] })}\n"
     end
 
     # A syntax error here is a generator bug; fail before anything is written.

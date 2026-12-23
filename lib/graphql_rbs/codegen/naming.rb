@@ -20,16 +20,17 @@ module GraphqlRbs
         yield
       ].freeze
       RESERVED_METHODS = (OBJECT_METHODS + KEYWORDS + %w[to_h deconstruct_keys to_graphql initialize]).to_set.freeze
-      RESERVED_CONSTANTS = %w[
-        String Integer Float Array Hash Time Date BigDecimal GraphqlRbs Data Result Types Fragments
-      ].freeze
+      # The generated signatures refer to these by their short names, so no generated constant may shadow them.
+      SIGNATURE_CONSTANTS = %w[String Integer Float Array Hash Time Date BigDecimal GraphqlRbs].freeze
+      RESERVED_CONSTANTS = %w[Data Result Types Fragments].freeze
 
       attr_reader :warnings
 
       def initialize(config)
         @warnings = []
-        @reserved_constants = (RESERVED_CONSTANTS + [config.namespace.split("::").first] +
-                               config.scalars.values.flat_map { |s| s[:type].scan(/\b[A-Z]\w*/) }).to_set
+        @signature_constants = (SIGNATURE_CONSTANTS + [config.namespace.split("::").first] +
+                                config.scalars.values.flat_map { |s| s[:type].scan(/\b[A-Z]\w*/) }).to_set
+        @reserved_constants = @signature_constants | RESERVED_CONSTANTS
       end
 
       def snake(name)
@@ -58,11 +59,17 @@ module GraphqlRbs
         warn_rename(where, name, "#{name}_")
       end
 
-      def type_name(name) = name[0].upcase + name[1..]
+      # The constant of an operation, a fragment, an enum or an input object, defined in the module where.
+      def type_name(name, where)
+        name = "T#{name}" if name.start_with?("_")
+        const = name[0].upcase + name[1..]
+        @signature_constants.include?(const) ? warn_rename(where, const, "#{const}_") : const
+      end
 
-      def enum_constant(value)
+      def enum_constant(value, where)
         name = value.match?(/\A[A-Z]/) ? value : value.upcase
-        name.match?(/\A[A-Z]/) ? name : "V#{name}"
+        name = "V#{name}" unless name.match?(/\A[A-Z]/)
+        @signature_constants.include?(name) ? warn_rename(where, name, "#{name}_") : name
       end
 
       def unique!(names, where)

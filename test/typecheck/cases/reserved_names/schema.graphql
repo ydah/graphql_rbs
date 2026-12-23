@@ -1,0 +1,4 @@
+enum Date { String now _old }
+input Float { array: [Date!] string: String }
+type Item { id: ID! name: String! seen: [Date!]! size: Int }
+type Query { item(filter: Float): Item }

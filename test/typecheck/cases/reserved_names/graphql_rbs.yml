@@ -1,0 +1,7 @@
+schema: schema.graphql
+documents:
+  - operations/*.graphql
+namespace: Api
+output:
+  ruby: expected/ruby
+  rbs: expected/rbs

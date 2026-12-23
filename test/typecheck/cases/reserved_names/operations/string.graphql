@@ -1,0 +1,4 @@
+query String($filter: Float) {
+  item(filter: $filter) { ...Integer seen }
+}
+fragment Integer on Item { id name size }

@@ -40,6 +40,25 @@ module GraphqlRbs
         Builder.new(schema, document, config, naming).program(transformed)
       end
 
+      # A module must be defined before another includes it, also when the include is in a nested module.
+      def self.dependency_order(fragments)
+        includes = ->(node) { node.includes + node.children.flat_map(&includes) }
+        ordered = []
+        visit = lambda do |fragment|
+          next if ordered.include?(fragment)
+
+          needed = includes.call(fragment)
+          fragments.each do |other|
+            next if other.equal?(fragment)
+
+            visit.call(other) if needed.any? { |c| c == other.const || c.start_with?("#{other.const}::") }
+          end
+          ordered << fragment
+        end
+        fragments.each(&visit)
+        ordered
+      end
+
       # A selection seen while merging a selection set. ctx is the fragment module that declares the field (nil when
       # no module does); conditions are the @include and @skip directives it depends on, none when it is always
       # present in the object; parent is the type the field was selected on.
@@ -71,7 +90,7 @@ module GraphqlRbs
           operations = @operations.map { |op| operation(op, printed) }.sort_by(&:file)
           check_operation_names(operations)
           fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
-          Program.new(types: @types.values.sort_by(&:const), fragments: dependency_order(fragments), operations:)
+          Program.new(types: @types.values.sort_by(&:const), fragments: IR.dependency_order(fragments), operations:)
         ensure
           @naming.warnings.uniq!
         end
@@ -80,10 +99,12 @@ module GraphqlRbs
 
         def namespace = @config.namespace
 
-        def fragment_const(name) = "#{namespace}::Fragments::#{@naming.type_name(name)}"
+        def fragment_const(name) = const_in("#{namespace}::Fragments", name)
+
+        def const_in(scope, name) = "#{scope}::#{@naming.type_name(name, scope)}"
 
         def operation(op, printed)
-          const = "#{namespace}::#{@naming.type_name(op.name)}"
+          const = const_in(namespace, op.name)
           root = @schema.root_type_for_operation(op.operation_type)
           data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], applies_to(root)))
           used = used_fragments(op.selections).sort
@@ -303,7 +324,7 @@ module GraphqlRbs
         def input_leaf(type)
           return scalar_leaf(type) unless type.kind.input_object?
 
-          const = "#{namespace}::Types::#{@naming.type_name(type.graphql_name)}"
+          const = const_in("#{namespace}::Types", type.graphql_name)
           unless @types.key?(type.graphql_name)
             @types[type.graphql_name] = nil
             @types[type.graphql_name] = InputObject.new(const:, fields: input_fields(type, const))
@@ -323,9 +344,9 @@ module GraphqlRbs
         end
 
         def enum(type)
-          const = "#{namespace}::Types::#{@naming.type_name(type.graphql_name)}"
+          const = const_in("#{namespace}::Types", type.graphql_name)
           @types[type.graphql_name] ||= begin
-            values = type.values.keys.map { |v| [@naming.enum_constant(v), v] }
+            values = type.values.keys.map { |v| [@naming.enum_constant(v, const), v] }
             @naming.unique!(values.map(&:first), const)
             Enum.new(const:, values:)
           end
@@ -340,25 +361,6 @@ module GraphqlRbs
         def covering(parent) = ->(type) { covers?(type, parent) }
 
         def applies_to(object_type) = ->(type) { possible(type).include?(object_type) }
-
-        # A module must be defined before another includes it, also when the include is in a nested module.
-        def dependency_order(fragments)
-          includes = ->(node) { node.includes + node.children.flat_map(&includes) }
-          ordered = []
-          visit = lambda do |fragment|
-            next if ordered.include?(fragment)
-
-            needed = includes.call(fragment)
-            fragments.each do |other|
-              next if other.equal?(fragment)
-
-              visit.call(other) if needed.any? { |c| c == other.const || c.start_with?("#{other.const}::") }
-            end
-            ordered << fragment
-          end
-          fragments.each(&visit)
-          ordered
-        end
       end
     end
   end

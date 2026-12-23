@@ -1,0 +1,3 @@
+- line: 5
+  steep: "Type `::String` does not have method `abs`"
+  sorbet: "Method `abs` does not exist on `String`"

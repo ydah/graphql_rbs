@@ -1,0 +1,10 @@
+schema: schema.graphql
+documents:
+  - operations/*.graphql
+namespace: Blog
+output:
+  ruby: expected/ruby
+  rbs: expected/rbs
+  rbi: expected/rbi
+sorbet_sigil: "true"
+testing: expected/testing.rb

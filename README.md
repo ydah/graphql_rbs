@@ -145,6 +145,22 @@ faraday-retry does not retry a `POST` unless its `methods:` option includes `:po
 
 For any other transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
 
+#### Subscriptions
+
+A subscription gets a `subscribe` method that yields a `Result` per event. `GraphqlRbs::HTTP` receives them over Server-Sent Events, from any server that implements the "distinct connections mode" of the [graphql-sse protocol](https://github.com/enisdenjo/graphql-sse/blob/master/PROTOCOL.md), such as [graphql-transport](https://github.com/ydah/graphql-transport):
+
+```ruby
+client = GraphqlRbs::HTTP.new("https://example.com/graphql/stream", timeout: 60)
+
+GitHubClient::PostUpdated.subscribe(client, id: "1") do |result|
+  puts result.data!.post_updated.post.title
+end
+```
+
+`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection ends first, it raises `GraphqlRbs::StreamInterrupted` or the network error. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. `timeout` is how long the server may send nothing, so set it above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
+
+In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields.
+
 #### Persisted documents
 
 With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server. Servers differ in how a client names a document, so override `payload`, which `HTTP` and `Faraday` share, to send what yours expects:
@@ -237,7 +253,7 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 
 ## Limitations
 
-- Queries and mutations only. Subscriptions, `@defer`, `@stream`, and file uploads are not supported.
+- `@defer`, `@stream`, file uploads, and subscriptions over WebSocket are not supported.
 - Every operation must have a name.
 - Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.

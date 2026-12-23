@@ -22,7 +22,9 @@ module GraphqlRbs
       Argument = Data.define(:key, :name, :type, :optional)
       InputObject = Data.define(:const, :fields)
       # document is the exact value of the generated DOCUMENT constant, which always ends with one newline.
-      Operation = Data.define(:const, :name, :file, :source, :document, :variables, :data, :children)
+      Operation = Data.define(:const, :name, :type, :file, :source, :document, :variables, :data, :children) do
+        def subscription? = type == "subscription"
+      end
       Program = Data.define(:types, :fragments, :operations)
 
       def self.rbs(type)
@@ -138,7 +140,8 @@ module GraphqlRbs
           data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], applies_to(root)))
           used = used_fragments(op.selections).sort
           text = Nodes::Document.new(definitions: [printed.fetch(op.name), *used.map { |n| printed.fetch(n) }])
-          Operation.new(const:, name: op.name, file: @naming.snake(op.name), source: op.filename,
+          Operation.new(const:, name: op.name, type: op.operation_type || "query",
+                        file: @naming.snake(op.name), source: op.filename,
                         document: "#{text.to_query_string.chomp}\n", variables: variables(op, const),
                         data: data.with(children: []), children: data.children)
         end

@@ -173,11 +173,9 @@ RSpec.describe GraphqlRbs::Codegen do
         .to eq("ops/a.graphql:1:1: operation must be named")
 
       operations = { "a.graphql" => "query A { user(id: 1) { at } }\n",
-                     "b.graphql" => "subscription S { tick }\n",
                      "c.graphql" => "query F { user(id: 1) { ...F } }\nfragment F on User { id }\n" }
       expect(error_for(operations, schema).lines.map(&:chomp)).to eq(
-        ["ops/b.graphql:1:1: subscriptions are not supported",
-         "ops/c.graphql:1:1: operation F has the same name as a fragment",
+        ["ops/c.graphql:1:1: operation F has the same name as a fragment",
          "ops/a.graphql:1:25: custom scalar DateTime has no coder; add it under scalars: in the config"]
       )
     end

@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+require "socket"
+
+RSpec.describe "GraphqlRbs::HTTP#stream" do
+  # Answers one request with the head and then each chunk, and waits for the client to close when hold is true.
+  def serve(head, *chunks, hold: false)
+    server = TCPServer.new("127.0.0.1", 0)
+    requests = []
+    thread = Thread.new do
+      socket = server.accept
+      requests << socket.gets("\r\n\r\n")
+      socket.read(requests.last[/^content-length: (\d+)/i, 1].to_i)
+      socket.write("HTTP/1.1 #{head}\r\nConnection: close\r\n\r\n")
+      chunks.each { |chunk| socket.write(chunk) }
+      requests << socket.read if hold
+      socket.close
+    end
+    yield GraphqlRbs::HTTP.new("http://127.0.0.1:#{server.addr[1]}/graphql", timeout: 5), requests
+    thread.join(5)
+  ensure
+    server&.close
+  end
+
+  let(:sse) { "200 OK\r\nContent-Type: text/event-stream; charset=utf-8" }
+
+  def stream(client)
+    [].tap { |events| client.stream("subscription S { a }", "S", {}) { |response| events << response } }
+  end
+
+  it "yields every event until the server completes the operation" do
+    body = ": ping\n\nevent: next\r\ndata: {\"data\":\r\ndata: {\"a\":\"é\"}}\r\n\r\n" \
+           "id: 1\nevent:next\ndata:{\"data\":{\"a\":\"b\"}}\n\nevent: complete\n\nevent: next\ndata: {}\n\n"
+    serve(sse, *body.b.each_char) do |client, requests|
+      events = stream(client)
+      expect(events).to eq([{ "data" => { "a" => "é" } }, { "data" => { "a" => "b" } }])
+      expect(requests.first).to match(%r{^accept: text/event-stream\r$}i)
+    end
+  end
+
+  it "raises when the connection ends before the operation completes" do
+    serve(sse, "event: next\ndata: {\"data\":{}}\n\n") do |client, _|
+      expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /stream of S/)
+    end
+  end
+
+  it "yields a GraphQL error the server answers with, and raises for any other body" do
+    serve("400 Bad Request\r\nContent-Type: application/json", '{"errors":[{"message":"no"}]}') do |client, _|
+      expect(stream(client)).to eq([{ "errors" => [{ "message" => "no" }] }])
+    end
+    serve("502 Bad Gateway\r\nContent-Type: text/html", "<html>") do |client, _|
+      expect { stream(client) }.to raise_error(GraphqlRbs::HTTPError, /502/)
+    end
+  end
+
+  it "closes the connection when the caller breaks out" do
+    serve(sse, "event: next\ndata: {\"data\":{\"a\":1}}\n\n", hold: true) do |client, _|
+      seen = client.stream("subscription S { a }", "S", {}) { |response| break response }
+      expect(seen).to eq({ "data" => { "a" => 1 } })
+    end
+  end
+end

@@ -40,6 +40,9 @@ module GraphqlRbs
     end
   end
 
+  # The connection of a subscription ended before the server completed it.
+  class StreamInterrupted < StandardError; end
+
   class HTTPError < StandardError
     #: Integer
     attr_reader :status

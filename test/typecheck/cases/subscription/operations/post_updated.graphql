@@ -1,0 +1,7 @@
+subscription PostUpdated($id: ID!, $block: Boolean) {
+  postUpdated(id: $id, block: $block) {
+    post {
+      title
+    }
+  }
+}

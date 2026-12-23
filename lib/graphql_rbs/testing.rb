@@ -83,7 +83,7 @@ module GraphqlRbs
       #: -> void
       def initialize
         super
-        @responses = {} #: Hash[String, Hash[String, untyped]]
+        @responses = {} #: Hash[String, Array[Hash[String, untyped]]]
         @calls = {} #: Hash[String, Array[Hash[String, untyped]]]
       end
 
@@ -94,10 +94,18 @@ module GraphqlRbs
       #|   ?extensions: Hash[untyped, untyped]?
       #| ) -> void
       def stub(operation, data: nil, errors: nil, extensions: nil)
-        response = JSON.parse(JSON.generate({ data:, errors:, extensions: }.compact))
-        operation.const_get(:Data).from_h(response["data"]) if data
-        GraphqlRbs::Error.list(response["errors"])
-        @responses[operation.const_get(:DOCUMENT)] = response
+        stub_events(operation, { data:, errors:, extensions: }.compact)
+      end
+
+      # Registers what a subscription yields, in order: hashes with data, errors and extensions, checked like stub's.
+      #: (untyped operation, *Hash[untyped, untyped] events) -> void
+      def stub_events(operation, *events)
+        responses = JSON.parse(JSON.generate(events))
+        responses.each do |response|
+          operation.const_get(:Data).from_h(response["data"]) if response["data"]
+          GraphqlRbs::Error.list(response["errors"])
+        end
+        @responses[operation.const_get(:DOCUMENT)] = responses
       end
 
       # The variables of every call of the operation, as they would be sent.
@@ -105,10 +113,22 @@ module GraphqlRbs
       def calls(operation) = @calls.fetch(operation.const_get(:DOCUMENT), [])
 
       #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
-      def post(document, operation_name, variables)
-        response = @responses.fetch(document) { raise ArgumentError, "no response is stubbed for #{operation_name}" }
+      def post(document, operation_name, variables) = record(document, operation_name, variables).fetch(0)
+
+      #: (
+      #|   String document, String operation_name, Hash[String, untyped] variables
+      #| ) { (Hash[String, untyped]) -> void } -> void
+      def stream(document, operation_name, variables, &)
+        record(document, operation_name, variables).each(&)
+      end
+
+      private
+
+      #: (String document, String operation_name, Hash[String, untyped] variables) -> Array[Hash[String, untyped]]
+      def record(document, operation_name, variables)
+        responses = @responses.fetch(document) { raise ArgumentError, "no response is stubbed for #{operation_name}" }
         (@calls[document] ||= []) << variables
-        response
+        responses
       end
     end
   end

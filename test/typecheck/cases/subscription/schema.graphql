@@ -1,0 +1,16 @@
+type Query {
+  ping: String
+}
+
+type Subscription {
+  postUpdated(id: ID!, block: Boolean): PostUpdated!
+}
+
+type PostUpdated {
+  post: Post!
+}
+
+type Post {
+  id: ID!
+  title: String!
+}

@@ -1,0 +1,6 @@
+- line: 4
+  steep: "Cannot pass a value of type `::Integer` as an argument of type `::String`"
+  sorbet: "Expected `String` but found `Integer(1)` for argument `id`"
+- line: 5
+  steep: "Type `::Blog::PostUpdated::Data` does not have method `post`"
+  sorbet: "Method `post` does not exist on `Blog::PostUpdated::Data`"

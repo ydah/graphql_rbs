@@ -26,6 +26,15 @@ RSpec.describe GraphqlRbs::Testing::StubClient do
     expect(client.calls(operation)).to eq([{ "id" => "1" }, { "id" => "2" }])
   end
 
+  it "yields the registered events of a subscription in order" do
+    client.stub_events(operation, { data: { name: "a" } }, { errors: [{ message: "late" }] })
+    events = []
+    client.stream(operation::DOCUMENT, "getUser", { "id" => "1" }) { |response| events << response }
+    expect(events).to eq([{ "data" => { "name" => "a" } }, { "errors" => [{ "message" => "late" }] }])
+    expect(client.calls(operation)).to eq([{ "id" => "1" }])
+    expect { client.stub_events(operation, { data: {} }) }.to raise_error(GraphqlRbs::DecodeError)
+  end
+
   it "rejects data the operation cannot decode, and calls that have no response" do
     expect { client.stub(operation, data: { nom: "a" }) }.to raise_error(GraphqlRbs::DecodeError, /at name/)
     expect { post }.to raise_error(ArgumentError, "no response is stubbed for getUser")

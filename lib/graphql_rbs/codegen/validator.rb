@@ -31,7 +31,6 @@ module GraphqlRbs
       def operation_errors(op, fragment_names)
         [
           ("operation must be named" unless op.name),
-          ("subscriptions are not supported" if op.operation_type == "subscription"),
           ("operation #{op.name} has the same name as a fragment" if fragment_names.include?(op.name))
         ].compact.map { |message| at(op, message) }
       end

@@ -17,4 +17,12 @@ class FakeClient < GraphqlRbs::Client
     @last_variables = variables
     @response
   end
+
+  #: (
+  #|   String _document, String _operation_name, Hash[String, untyped] variables
+  #| ) { (Hash[String, untyped]) -> void } -> void
+  def stream(_document, _operation_name, variables, &block)
+    @last_variables = variables
+    block.call(@response)
+  end
 end

@@ -163,17 +163,27 @@ module GraphqlRbs
       def execute(op)
         sig = ["GraphqlRbs::Client client", *op.variables.map do |v|
           "#{"?" if v.optional}#{v.name}: #{IR.input_rbs(v)}"
-        end]
-        params = ["client", *op.variables.map { |v| "#{v.name}:#{" nil" if v.optional}" }]
-        ["#: (#{sig.join(", ")}) -> #{op.const}::Result",
-         "def self.execute(#{params.join(", ")})",
-         "  response = client.post(DOCUMENT, OPERATION_NAME, GraphqlRbs.variables(#{variables_hash(op.variables)}))",
-         "  #{op.const}::Result.new(",
-         "    data: response[\"data\"]&.then { |v| #{op.const}::Data.from_h(v) },",
-         "    errors: GraphqlRbs::Error.list(response[\"errors\"]),",
-         "    extensions: response[\"extensions\"],",
-         "  )",
-         "end"]
+        end].join(", ")
+        params = ["client", *op.variables.map { |v| "#{v.name}:#{" nil" if v.optional}" }].join(", ")
+        arguments = "(DOCUMENT, OPERATION_NAME, GraphqlRbs.variables(#{variables_hash(op.variables)}))"
+        return subscribe(op, sig, params, arguments) if op.subscription?
+
+        ["#: (#{sig}) -> #{op.const}::Result", "def self.execute(#{params})", "  response = client.post#{arguments}",
+         *indent(result_of_response(op)), "end"]
+      end
+
+      def subscribe(op, sig, params, arguments)
+        ["#: (#{sig}) { (#{op.const}::Result) -> void } -> void", "def self.subscribe(#{params}, &block)",
+         "  client.stream#{arguments} do |response|", "    result = #{result_of_response(op).first}",
+         *indent(indent(result_of_response(op).drop(1))), "    block.call(result)", "  end", "end"]
+      end
+
+      def result_of_response(op)
+        ["#{op.const}::Result.new(",
+         "  data: response[\"data\"]&.then { |v| #{op.const}::Data.from_h(v) },",
+         "  errors: GraphqlRbs::Error.list(response[\"errors\"]),",
+         "  extensions: response[\"extensions\"],",
+         ")"]
       end
 
       def decode_field(field)

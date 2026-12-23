@@ -23,6 +23,8 @@ module GraphqlRbs
     def initialize(status, body); end
   end
 
+  class StreamInterrupted < StandardError; end
+
   class DecodeError < StandardError
     sig { params(key: T.any(String, Integer), error: StandardError).returns(GraphqlRbs::DecodeError) }
     def self.under(key, error); end
@@ -124,6 +126,16 @@ module GraphqlRbs
     end
     def post(document, operation_name, variables); end
 
+    sig do
+      params(
+        document: String,
+        operation_name: String,
+        variables: T::Hash[String, T.untyped],
+        block: T.proc.params(response: T::Hash[String, T.untyped]).void
+      ).void
+    end
+    def stream(document, operation_name, variables, &block); end
+
     private
 
     sig do
@@ -175,6 +187,9 @@ module GraphqlRbs
         ).void
       end
       def stub(operation, data: nil, errors: nil, extensions: nil); end
+
+      sig { params(operation: T.untyped, events: T::Hash[T.untyped, T.untyped]).void }
+      def stub_events(operation, *events); end
 
       sig { params(operation: T.untyped).returns(T::Array[T::Hash[String, T.untyped]]) }
       def calls(operation); end

@@ -12,6 +12,9 @@ module GraphqlRbs
     def initialize: (Integer status, String body) -> void
   end
 
+  class StreamInterrupted < StandardError
+  end
+
   class DecodeError < StandardError
     @keys: Array[String | Integer]
     @reason: String?
@@ -64,6 +67,7 @@ module GraphqlRbs
   class Client
     HEADERS: Hash[String, String]
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+    def stream: (String document, String operation_name, Hash[String, untyped] variables) { (Hash[String, untyped]) -> void } -> void
 
     private
 
@@ -74,6 +78,18 @@ module GraphqlRbs
   class Faraday < Client
     @connection: untyped
     def initialize: (untyped connection) -> void
+  end
+
+  class EventStream
+    @buffer: String
+    @event: String?
+    @data: Array[String]
+    def initialize: () -> void
+    def feed: (String chunk) { (String, String) -> void } -> void
+
+    private
+
+    def field: (String line) -> void
   end
 
   class HTTP < Client
@@ -89,6 +105,9 @@ module GraphqlRbs
     private
 
     # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
+    def build_request: (String document, String operation_name, Hash[String, untyped] variables) -> untyped
+    def event_stream?: (untyped response) -> bool
+    def read_stream: (untyped response, String operation_name) { (Hash[String, untyped]) -> void } -> void
     def send_request: (untyped request) -> untyped
     def checkout: () -> untyped
     def connect: () -> untyped
@@ -108,14 +127,19 @@ module GraphqlRbs
     end
 
     class StubClient < Client
-      @responses: Hash[String, Hash[String, untyped]]
+      @responses: Hash[String, Array[Hash[String, untyped]]]
       @calls: Hash[String, Array[Hash[String, untyped]]]
       def initialize: () -> void
       def stub: (
         untyped operation, ?data: Hash[untyped, untyped]?, ?errors: Array[Hash[untyped, untyped]]?,
         ?extensions: Hash[untyped, untyped]?
       ) -> void
+      def stub_events: (untyped operation, *Hash[untyped, untyped] events) -> void
       def calls: (untyped operation) -> Array[Hash[String, untyped]]
+
+      private
+
+      def record: (String document, String operation_name, Hash[String, untyped] variables) -> Array[Hash[String, untyped]]
     end
   end
 

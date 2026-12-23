@@ -27,16 +27,57 @@ module GraphqlRbs
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
+      response = send_request(build_request(document, operation_name, variables))
+      parse(response.code.to_i, response.body.to_s)
+    end
+
+    # Runs a subscription over Server-Sent Events, in the "distinct connections mode" of the graphql-sse protocol. It
+    # takes a connection of its own. timeout is how long the server may stay silent, comments included.
+    #: (
+    #|   String document, String operation_name, Hash[String, untyped] variables
+    #| ) { (Hash[String, untyped]) -> void } -> void
+    def stream(document, operation_name, variables, &block)
+      request = build_request(document, operation_name, variables)
+      request["Accept"] = "text/event-stream"
+      request["Accept-Encoding"] = "identity" # a decompressor could hold events back
+      http = connect
+      # break, because leaving the block normally would wait for the rest of the body.
+      http.request(request) { |response| break read_stream(response, operation_name, &block) }
+    ensure
+      http.finish if http&.started?
+    end
+
+    private
+
+    #: (String document, String operation_name, Hash[String, untyped] variables) -> Net::HTTPRequest
+    def build_request(document, operation_name, variables)
       # Not the URI itself: older Net::HTTP versions rebuild its host from the Host header and break IPv6 ones.
       request = Net::HTTP::Post.new(@uri.request_uri)
       HEADERS.each { |name, value| request[name] = value }
       @headers.call.each { |name, value| request[name] = value }
       request.body = JSON.generate(payload(document, operation_name, variables))
-      response = send_request(request)
-      parse(response.code.to_i, response.body.to_s)
+      request
     end
 
-    private
+    #: (Net::HTTPResponse response) -> bool
+    def event_stream?(response)
+      response.is_a?(Net::HTTPOK) && response.content_type == "text/event-stream"
+    end
+
+    #: (Net::HTTPResponse response, String operation_name) { (Hash[String, untyped]) -> void } -> void
+    def read_stream(response, operation_name, &block)
+      return block.call(parse(response.code.to_i, response.read_body.to_s)) unless event_stream?(response)
+
+      events = EventStream.new
+      response.read_body do |chunk|
+        events.feed(chunk) do |event, data|
+          return if event == "complete" # rubocop:disable Lint/NonLocalExitFromIterator
+
+          block.call(parse(200, data)) if event == "next"
+        end
+      end
+      raise StreamInterrupted, "the server ended the stream of #{operation_name} without completing it"
+    end
 
     # A connection goes back to the idle list only after a complete response, so a failed one is never reused.
     # Net::HTTP reconnects before sending when the connection has been idle too long or the server has closed it.

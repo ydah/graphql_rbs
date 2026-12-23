@@ -16,6 +16,14 @@ module GraphqlRbs
       raise NotImplementedError, "#{self.class}#post"
     end
 
+    # Yields every response of a subscription, and returns when the server completes it.
+    #: (
+    #|   String document, String operation_name, Hash[String, untyped] variables
+    #| ) { (Hash[String, untyped]) -> void } -> void
+    def stream(document, operation_name, variables, &)
+      raise NotImplementedError, "#{self.class}#stream"
+    end
+
     private
 
     # The request body. Override it for a server that takes another shape, such as persisted documents.

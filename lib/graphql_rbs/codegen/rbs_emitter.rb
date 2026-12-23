@@ -64,9 +64,14 @@ module GraphqlRbs
         ["class #{short(op.const)}",
          *members([["DOCUMENT: String", "OPERATION_NAME: String"], *op.children.map { |c| child(c) }, klass(op.data),
                    result(op)],
-                  ["def self.execute: (#{["GraphqlRbs::Client client",
-                                          *variables].join(", ")}) -> #{op.const}::Result"]),
-         "end"]
+                  [execute(op, ["GraphqlRbs::Client client", *variables].join(", "))]), "end"]
+      end
+
+      def execute(op, params)
+        result = "#{op.const}::Result"
+        return "def self.subscribe: (#{params}) { (#{result}) -> void } -> void" if op.subscription?
+
+        "def self.execute: (#{params}) -> #{result}"
       end
 
       def child(node) = node.is_a?(IR::Union) ? union(node) : klass(node)

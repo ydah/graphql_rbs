@@ -14,7 +14,10 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
       socket.write("HTTP/1.1 #{head}\r\nConnection: close\r\n\r\n")
       chunks.each { |chunk| socket.write(chunk) }
       requests << socket.read if hold
-      socket.close
+    rescue Errno::EPIPE, Errno::ECONNRESET
+      nil # the client closes the connection as soon as the operation is complete
+    ensure
+      socket&.close
     end
     yield GraphqlRbs::HTTP.new("http://127.0.0.1:#{server.addr[1]}/graphql", timeout: 5), requests
     thread.join(5)

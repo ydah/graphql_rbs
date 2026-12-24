@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "graphql_rbs/codegen"
+require "graphql_rbs/testing"
 require "json"
 require "open3"
 require "securerandom"

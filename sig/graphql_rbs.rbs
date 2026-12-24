@@ -130,6 +130,7 @@ module GraphqlRbs
     def read_stream: (untyped response, String operation_name) { (Hash[String, untyped]) -> void } -> void
     def send_request: (untyped request) -> untyped
     def checkout: () -> untyped
+    def checkin: (untyped http) -> void
     def connect: () -> untyped
   end
 

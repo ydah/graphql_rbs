@@ -149,7 +149,7 @@ The generated code follows these rules:
 - An input object with `@oneOf` raises an `ArgumentError` unless exactly one of its fields is given.
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this.
 
-`GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`.
+`GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Connections idle for longer are closed when a later request ends. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`.
 
 A response that is not a GraphQL response raises `GraphqlRbs::HTTPError` with its `status`, `body` and `headers`, whose names are in lower case. For example, to wait as long as a rate limit asks:
 

@@ -137,6 +137,7 @@ RSpec.describe GraphqlRbs::HTTP do
     end
 
     def answer(socket, number, limit)
+      (@open ||= []) << number
       served = 0
       while (head = socket.gets("\r\n\r\n"))
         name = JSON.parse(socket.read(head[/^content-length: (\d+)/i, 1].to_i))["operationName"]
@@ -151,6 +152,7 @@ RSpec.describe GraphqlRbs::HTTP do
       nil
     ensure
       socket.close
+      @open -= [number]
     end
 
     def connection(client, name = "Q") = client.post("{ a }", name, {}).fetch("data").first
@@ -193,6 +195,19 @@ RSpec.describe GraphqlRbs::HTTP do
         end.flat_map(&:value)
         expect(names.map(&:last).uniq).to eq(["Slow"])
         expect(names.map(&:first).uniq.size).to eq(4)
+      end
+    end
+
+    it "closes the connections that a busy moment left behind" do
+      serve_connections do |url|
+        client = described_class.new(url, keep_alive: 0.2)
+        Array.new(4) { Thread.new { connection(client, "Slow") } }.each(&:join)
+        expect(@open.size).to eq(4)
+        sleep 0.3
+        connection(client)
+        connection(client)
+        sleep 0.05
+        expect(@open.size).to eq(1)
       end
     end
 

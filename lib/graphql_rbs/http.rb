@@ -20,7 +20,7 @@ module GraphqlRbs
       @headers = headers
       @timeout = timeout
       @keep_alive = keep_alive
-      @idle = [] #: Array[Net::HTTP]
+      @idle = [] #: Array[[Net::HTTP, Float]]
       @idle_pid = Process.pid #: Integer
       @lock = Mutex.new #: Mutex
     end
@@ -101,7 +101,7 @@ module GraphqlRbs
       http = checkout || connect
       response = http.request(request)
       reusable = !@keep_alive.nil?
-      @lock.synchronize { @idle.push(http) } if reusable
+      checkin(http) if reusable
       response
     ensure
       http.finish if http&.started? && !reusable
@@ -115,8 +115,22 @@ module GraphqlRbs
           @idle = []
           @idle_pid = Process.pid
         end
-        @idle.pop
+        http, = @idle.pop
+        http
       end
+    end
+
+    # Closes the connections nobody took in time. The latest one is taken first, so some of a busy moment never are.
+    #: (Net::HTTP http) -> void
+    def checkin(http)
+      now = Process.clock_gettime(Process::CLOCK_MONOTONIC).to_f
+      limit = @keep_alive || 0
+      expired = @lock.synchronize do
+        @idle.push([http, now])
+        old, @idle = @idle.partition { |_, since| limit < now - since }
+        old
+      end
+      expired.map(&:first).each(&:finish)
     end
 
     #: -> Net::HTTP

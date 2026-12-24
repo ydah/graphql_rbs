@@ -2,6 +2,7 @@
 
 require "openssl"
 require "socket"
+require "stringio"
 require "tempfile"
 require "websocket/driver"
 
@@ -21,7 +22,7 @@ RSpec.describe GraphqlRbs::WebSocket do
       @driver.on(:close) { |event| @received << event.code }
     end
 
-    def write(data) = @socket.write(data)
+    def write(data) = (@replies || @socket).write(data)
 
     def run
       @driver.start
@@ -34,13 +35,18 @@ RSpec.describe GraphqlRbs::WebSocket do
 
     def respond(answer, message)
       @received << message
+      # In one write, so that the client never closes the connection with a reply unread. That would reset it.
+      @replies = StringIO.new
       [answer.call(message)].flatten.compact.each do |reply|
         case reply
         when :close then @driver.close("Forbidden", 4403)
-        when :drop then @socket.close
+        when :drop then return @socket.close
         else @driver.text(JSON.generate(reply))
         end
       end
+      @socket.write(@replies.string)
+    ensure
+      @replies = nil
     end
   end
 

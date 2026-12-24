@@ -190,6 +190,19 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(File.read(File.join(@dir, "gen/user_query.rb"))).to include("attr_reader :hash_", 'hash_: h["hash"]')
   end
 
+  it "keeps apart enum values whose names differ only in case, as in GitLab's schema" do
+    sorts = "type Query { x(sort: Sort): Sort }\nenum Sort { created_asc CREATED_ASC Created_asc other }\n"
+    config = project(@dir, { "q.graphql" => "query Q($sort: Sort) { x(sort: $sort) }" }, sorts)
+    status, _, err = cli("generate", "-c", config)
+    expect(status).to eq(0)
+    expect(err).to include("warning: Api::Types::Sort: created_asc and another value are both CREATED_ASC; " \
+                           "generated as CREATED_ASC_")
+    types = File.read(File.join(@dir, "gen/types.rb"))
+    expect(types.scan(/(\w+) = new\("(\w+)"\)/)).to eq([%w[CREATED_ASC_ created_asc], %w[CREATED_ASC CREATED_ASC],
+                                                        %w[Created_asc Created_asc], %w[OTHER other]])
+    expect(types).to include('when "created_asc" then CREATED_ASC_', 'when "CREATED_ASC" then CREATED_ASC')
+  end
+
   it "adds __typename to abstract selections once" do
     document = described_class.generate(GraphqlRbs::Codegen::Config.load(config)).files["ruby"]["user_query.rb"]
     expect(document).to include("node(id: $id) {\n          __typename\n          id\n")
@@ -271,6 +284,14 @@ RSpec.describe GraphqlRbs::Codegen do
     it "rejects two response keys that map to the same Ruby name" do
       message = error_for({ "q.graphql" => "query Q { user(id: 1) { fooBar foo_bar } }\n" }, schema)
       expect(message).to eq("Api::Q::User: more than one field maps to the Ruby name foo_bar")
+    end
+
+    it "rejects fragments and types whose names differ only in the first letter's case" do
+      spreads = "query Q { user(id: 1) { ...f ...F } }\nfragment f on User { id }\nfragment F on User { name }\n"
+      expect(error_for({ "q.graphql" => spreads }, schema)).to start_with("Api::Fragments::F: more than one type or")
+      message = error_for({ "q.graphql" => "query Q($a: state, $b: State) { x(a: $a, b: $b) }\n" },
+                          "type Query { x(a: state, b: State): Int }\nenum state { ON }\nenum State { OFF }\n")
+      expect(message).to eq("Api::Types::State: more than one type or fragment maps to this name")
     end
 
     it "names the missing config keys" do

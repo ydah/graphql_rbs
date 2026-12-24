@@ -73,7 +73,9 @@ module GraphqlRbs
 
       def fetch(url, options)
         path = options[:output] || configured_schema(options[:config])
-        File.write(path, SchemaLoader.fetch(url, options[:headers], path))
+        schema = SchemaLoader.fetch(url, options[:headers], path)
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, schema)
         0
       end
 

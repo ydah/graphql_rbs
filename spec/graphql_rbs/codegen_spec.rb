@@ -441,8 +441,8 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(File.read(File.join(@dir, "schema.graphql"))).to eq(GraphQL::Schema.from_definition(sdl).to_definition)
     end
 
-    it "writes JSON that loads as the same schema" do
-      output = File.join(@dir, "schema.json")
+    it "writes JSON that loads as the same schema, and creates its directory" do
+      output = File.join(@dir, "db", "schema.json")
       fetch(sdl, "-o", output)
       loaded = GraphqlRbs::Codegen::SchemaLoader.load(output)
       expect(loaded.to_definition).to eq(GraphQL::Schema.from_definition(sdl).to_definition)

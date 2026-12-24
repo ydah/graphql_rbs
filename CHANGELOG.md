@@ -28,6 +28,7 @@
 - A response of `GraphqlRbs::HTTP` that was cut off within its body raises `EOFError`. It raised an `HTTPError` with status 200
 - `graphql-rbs schema fetch` keeps deprecated arguments and input fields. An operation that uses one was refused as invalid
 - `graphql-rbs schema fetch` prints one line, not a backtrace, when the server cannot be reached or refuses the request
+- `graphql-rbs schema fetch` creates the directory of the schema file. It raised `Errno::ENOENT`
 - `schema` in the config may be an absolute path
 - A variable whose scalar is an array in Ruby, such as a range sent as `"1..2"`, is encoded as a whole. The coder used to receive each element
 - `OPERATION_NAME` is the name written in the document. An operation such as `query getUser` was sent as `GetUser`, which servers reject

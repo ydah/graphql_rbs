@@ -91,6 +91,18 @@ Load the generated code through its `index.rb`:
 require_relative "lib/generated/github_client/index"
 ```
 
+In a Rails app, load it in an initializer, and keep Rails from loading the directory itself. Otherwise the app does not boot in production, because the generated files do not follow Zeitwerk's naming:
+
+```ruby
+# config/application.rb
+config.autoload_lib(ignore: %w[assets tasks generated])
+
+# config/initializers/github_client.rb
+require Rails.root.join("lib/generated/github_client/index")
+```
+
+Restart the server after `generate`. Scalar coders may live in `app`, since the generated code looks them up when it needs them.
+
 Then call an operation:
 
 ```graphql
@@ -261,11 +273,9 @@ Add the generated signatures to your Steepfile:
 target :app do
   signature "sig"            # includes sig/generated/github_client
   check "app", "lib"
-  library "time", "date", "bigdecimal", "uri"
+  library "graphql_rbs"        # the runtime's signatures, and the standard libraries they need
 end
 ```
-
-The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the standard libraries they need.
 
 ## Supported versions
 

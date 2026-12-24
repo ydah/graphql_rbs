@@ -340,13 +340,13 @@ persisted_documents: config/persisted.json # 省略できる。文書の SHA-256
 testing: spec/support/github_client.rb     # 省略できる。Testing.data が使う形を書き出す（§12）
 ```
 
-生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Zeitwerk の命名規則に合わせる手間を省くため、v0.1 ではこの方式で読み込んでもらう。
+生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Rails では、`index.rb` だけを除外すれば Zeitwerk でも読み込める（§11）。
 
 `persisted_documents` の対応表は、`DOCUMENT` 定数の SHA-256 をキー、本文を値にした JSON である。ハッシュは実行時に `DOCUMENT` から計算できるので、生成コードには定数を足さない。送り方はサーバーごとに違う（`documentId`、`extensions.persistedQuery` など）ため、`GraphqlRbs::HTTP` か `GraphqlRbs::Faraday` の `payload` を上書きして合わせてもらう。設定を外したとき、書き出し済みの対応表は削除しない（生成物の印を JSON に入れられないため）。
 
 ## 11. Rails との統合
 
-Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`graphql_rbs:schema:fetch` を提供する。Bundler.require が読む `graphql_rbs-codegen.rb` は Railtie だけを読み込む。生成ツールの本体（graphql と rbs）は、タスクを実行するまで読み込まない。Rails を使わないプロジェクトでは、Rakefile で `graphql_rbs/codegen/tasks` を読み込む。生成物を app/ の下に置き、Zeitwerk で読み込む構成は、要望を見て v0.2 以降で検討する。
+Railtie で、Rake のタスク `graphql_rbs:generate`、`graphql_rbs:check`、`graphql_rbs:schema:fetch` を提供する。Bundler.require が読む `graphql_rbs-codegen.rb` は Railtie だけを読み込む。生成ツールの本体（graphql と rbs）は、タスクを実行するまで読み込まない。Rails を使わないプロジェクトでは、Rakefile で `graphql_rbs/codegen/tasks` を読み込む。生成したファイルの名前は Zeitwerk の規則に合うので、生成物を app/ の下に置き、`index.rb` を除外すれば、Rails が自動で読み込む。使う操作だけを読み込み、生成し直しても再起動はいらない。`HTMLPage` のような略語の名前には、利用者が inflection を足す。
 
 ## 12. テストの支援
 
@@ -404,7 +404,7 @@ v0.1 の実装（2026-12-20）で、次のとおり決めた。
 | enum の未知の値 | 未知の値のインスタンスを返す / 例外にする | 未知の値のインスタンスを既定にし、`enum_unknown: raise` で `GraphqlRbs::UnknownEnumValue` を上げる方式も選べる | 推奨どおり。サーバーが値を足しても、利用側の既存のコードが例外で止まらない |
 | 明示の null の表し方 | 番兵 `GraphqlRbs::NULL` / 入力ごとに「設定済み」の印を持つクラス | 番兵 `GraphqlRbs::NULL`。v0.2 の予定を前倒しして v0.1 に入れた | 推奨どおり。入力オブジェクトの省略できるフィールドと変数の型は `(T \| GraphqlRbs::Null)?` になる。nil は省略、NULL は JSON の null。GitHub のミューテーションはどれも入力オブジェクトを取るので、v0.1 で入力オブジェクトも生成する |
 | Sorbet 向けの出し方 | RBS コメント / RBI | v0.1 は RBS コメント。ランタイムの型は gem の `rbi/` で提供する | 推奨どおり。2026-12-23 に、`output.rbi` で RBI も出せるようにした。型は設定で任意の RBS を書けるので、rbs gem で読んでから Sorbet の記法に変換する。Sorbet で表せない型（Proc、RBS の interface など）は `T.untyped` にする。RBI を出すとき、生成した Ruby は `# typed: ignore` にして、型の定義元を RBI だけにする |
-| 生成物の読み込み | `index.rb` / Zeitwerk | `index.rb` | 推奨どおり |
+| 生成物の読み込み | `index.rb` / Zeitwerk | `index.rb`。Rails では Zeitwerk も可 | 推奨どおり |
 | 名前空間の既定 | 設定を必須にする / 既定の名前を持つ | 必須にする | 推奨どおり。`Foo::Bar` の形も受け付ける |
 
 実装の途中で、次のことも決めた。

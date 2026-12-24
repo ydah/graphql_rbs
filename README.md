@@ -91,17 +91,19 @@ Load the generated code through its `index.rb`:
 require_relative "lib/generated/github_client/index"
 ```
 
-In a Rails app, load it in an initializer, and keep Rails from loading the directory itself. Otherwise the app does not boot in production, because the generated files do not follow Zeitwerk's naming:
+A Rails app can load the files by itself instead. In development it then loads only the operations it uses, and takes new code without a restart. Give the directory the name that Rails expects for the namespace, and leave out `index.rb`:
 
-```ruby
-# config/application.rb
-config.autoload_lib(ignore: %w[assets tasks generated])
-
-# config/initializers/github_client.rb
-require Rails.root.join("lib/generated/github_client/index")
+```yaml
+output:
+  ruby: app/clients/git_hub_client     # GitHubClient
 ```
 
-Restart the server after `generate`. Scalar coders may live in `app`, since the generated code looks them up when it needs them.
+```ruby
+# config/initializers/github_client.rb
+Rails.autoloaders.main.ignore(Rails.root.join("app/clients/git_hub_client/index.rb"))
+```
+
+`bin/rails zeitwerk:check` names an operation that needs an inflection, such as `HTMLPage`. Scalar coders may live in `app` too. If you use `index.rb` in a Rails app, keep the files out of `app`, and out of `lib` unless `config.autoload_lib` ignores their directory. Otherwise the app does not boot in production.
 
 Then call an operation:
 
@@ -291,7 +293,6 @@ end
 
 - `@defer` and `@stream` are not supported.
 - Every operation must have a name.
-- Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.
 
 ## Development

@@ -7,6 +7,7 @@ require "securerandom"
 require "socket"
 require "stringio"
 require "tmpdir"
+require "zeitwerk"
 
 RSpec.describe GraphqlRbs::Codegen do
   schema = <<~GRAPHQL
@@ -57,6 +58,33 @@ RSpec.describe GraphqlRbs::Codegen do
     sent = RangeApi::Count.execute(client, at: [1, 2], any: [[[3, 4], nil], nil], filter:).extensions
     expect(JSON.parse(JSON.generate(sent)))
       .to eq({ "at" => "1..2", "any" => [["3..4", nil], nil], "filter" => { "within" => ["5..6"] } })
+  end
+
+  it "writes files that Zeitwerk loads and reloads, without index.rb" do
+    operations = <<~GRAPHQL
+      query getUser($id: ID!) { user(id: $id) { ...UserBits } }
+      query OAuth2Users($id: ID!) { node(id: $id) { ... on User { ...UserBits } } }
+      fragment UserBits on User { id name }
+    GRAPHQL
+    config = project(@dir, { "user.graphql" => operations }, schema,
+                     "namespace" => "ZeitApi", "output" => { "ruby" => "clients/zeit_api", "rbs" => "sig" })
+    cli("generate", "-c", config)
+    loader = Zeitwerk::Loader.new
+    loader.push_dir(File.join(@dir, "clients"))
+    loader.ignore(File.join(@dir, "clients/zeit_api/index.rb"))
+    loader.enable_reloading
+    loader.setup
+    loader.eager_load
+    user = ZeitApi::GetUser::Data.from_h({ "user" => { "id" => "1", "name" => "a" } }).user
+    expect([user, ZeitApi::OAuth2Users::Data]).to match([ZeitApi::Fragments::UserBits, Class])
+
+    File.write(File.join(@dir, "ops/user.graphql"), operations.sub("id name }", "id hash }"))
+    cli("generate", "-c", config)
+    loader.reload
+    expect(ZeitApi::GetUser::User.instance_methods(false)).to contain_exactly(:id, :hash_)
+  ensure
+    loader&.unload
+    loader&.unregister
   end
 
   describe "check" do

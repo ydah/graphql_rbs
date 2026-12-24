@@ -71,6 +71,8 @@ bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
 
 `generate` validates every operation against the schema and reports errors as `file:line:column: message`. The output is deterministic: the same inputs always produce the same bytes.
 
+Both commands also print a warning for every deprecated field, argument and enum value in your operations, with the reason from the schema. Run `schema fetch` and `check` regularly to hear about them before the server removes them.
+
 `schema fetch` writes to the `schema` file named in the config, or to the path after `-o`: JSON when the name ends in `.json`, SDL otherwise. It asks for deprecated arguments, `@oneOf` and the other newer parts of introspection when the server knows them.
 
 In a Rails app the codegen gem adds the same commands as Rake tasks. Elsewhere, put `require "graphql_rbs/codegen/tasks"` in the Rakefile.

@@ -15,6 +15,7 @@
 - `graphql-rbs schema fetch` without `-o` writes to the schema file named in the config
 - `graphql-rbs schema fetch` writes SDL unless the file name ends in `.json`
 - Input objects with `@oneOf` take exactly one field
+- `generate` and `check` warn about the deprecated fields, arguments and enum values that the operations use
 - Rails can load the generated files by itself; see the README
 
 ### Changed

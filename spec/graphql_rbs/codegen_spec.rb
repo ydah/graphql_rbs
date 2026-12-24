@@ -60,6 +60,39 @@ RSpec.describe GraphqlRbs::Codegen do
       .to eq({ "at" => "1..2", "any" => [["3..4", nil], nil], "filter" => { "within" => ["5..6"] } })
   end
 
+  it "warns where operations use something deprecated" do
+    old = <<~GRAPHQL
+      scalar Json
+      enum Role { ADMIN ROOT @deprecated(reason: "Use ADMIN.") }
+      input Filter { role: Role, roles: [Role!], name: String @deprecated, and: Filter }
+      interface Node { id: ID! key: ID @deprecated(reason: "Use\\n  id.") }
+      type User implements Node { id: ID! key: ID name: String }
+      type Query { users(filter: Filter, first: Int, limit: Int @deprecated(reason: "Use first."), raw: Json): [Node!] }
+    GRAPHQL
+    operations = <<~GRAPHQL
+      query Fine($role: Role = ADMIN) { users(filter: { role: $role, roles: [ADMIN] }, first: 1) { ... on User { key } } }
+      query Old($role: Role = ROOT) {
+        users(limit: 1, raw: { a: ROOT }, filter: { role: $role, and: { roles: [ADMIN, ROOT], name: "a" } }) { ...F __typename }
+      }
+      fragment F on Node { ... { key } }
+    GRAPHQL
+    warnings = <<~TEXT
+      warning: ops/old.graphql:2:25: Role.ROOT is deprecated: Use ADMIN.
+      warning: ops/old.graphql:3:9: Query.users(limit:) is deprecated: Use first.
+      warning: ops/old.graphql:3:82: Role.ROOT is deprecated: Use ADMIN.
+      warning: ops/old.graphql:3:89: Filter.name is deprecated: No longer supported
+      warning: ops/old.graphql:5:28: Node.key is deprecated: Use id.
+    TEXT
+    json = { "Json" => { "coder" => "GraphqlRbs::Scalars::Passthrough", "type" => "untyped" } }
+    config = project(@dir, { "old.graphql" => operations }, old, "scalars" => json)
+    expect(cli("generate", "-c", config)).to eq([0, "", warnings])
+    expect(cli("check", "-c", config)).to eq([0, "", warnings])
+    introspection = JSON.generate(GraphQL::Schema.from_definition(old).as_json(include_deprecated_args: true))
+    config = project(@dir, { "old.graphql" => operations }, old, "scalars" => json, "schema" => "schema.json")
+    File.write(File.join(@dir, "schema.json"), introspection)
+    expect(cli("check", "-c", config)).to eq([0, "", warnings])
+  end
+
   it "writes files that Zeitwerk loads and reloads, without index.rb" do
     operations = <<~GRAPHQL
       query getUser($id: ID!) { user(id: $id) { ...UserBits } }

@@ -50,10 +50,15 @@ module GraphqlRbs
     #: String
     attr_reader :body
 
-    #: (Integer status, String body) -> void
-    def initialize(status, body)
+    # By their names in lower case, such as "retry-after".
+    #: Hash[String, String]
+    attr_reader :headers
+
+    #: (Integer status, String body, ?Hash[String, String] headers) -> void
+    def initialize(status, body, headers = {})
       @status = status
       @body = body
+      @headers = headers
       super("HTTP #{status}: #{body[0, 200]}")
     end
   end

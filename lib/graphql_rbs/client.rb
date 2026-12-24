@@ -58,8 +58,8 @@ module GraphqlRbs
     end
 
     # A GraphQL-over-HTTP server may answer 4xx with a well-formed GraphQL body; that body is the result.
-    #: (Integer status, String body) -> Hash[String, untyped]
-    def parse(status, body)
+    #: (Integer status, String body, ?Hash[String, String] headers) -> Hash[String, untyped]
+    def parse(status, body, headers = {})
       json = begin
         JSON.parse(body)
       rescue JSON::ParserError
@@ -67,7 +67,7 @@ module GraphqlRbs
       end
       return json if json.is_a?(Hash) && (json.key?("data") || json.key?("errors"))
 
-      raise HTTPError.new(status, body)
+      raise HTTPError.new(status, body, headers)
     end
   end
 end

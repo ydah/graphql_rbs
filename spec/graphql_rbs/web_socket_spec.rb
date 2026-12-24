@@ -113,11 +113,11 @@ RSpec.describe GraphqlRbs::WebSocket do
     thread = Thread.new do
       socket = tcp.accept
       socket.gets("\r\n\r\n")
-      socket.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+      socket.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nContent-Length: 0\r\n\r\n")
       socket.close
     end
     expect { stream(described_class.new("ws://127.0.0.1:#{tcp.addr[1]}/", timeout: 5)) }
-      .to raise_error(GraphqlRbs::HTTPError) { |error| expect(error.status).to eq(403) }
+      .to raise_error(GraphqlRbs::HTTPError) { |e| expect([e.status, e.headers["retry-after"]]).to eq([429, "60"]) }
     thread.join(5)
   end
 

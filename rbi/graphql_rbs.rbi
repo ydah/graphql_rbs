@@ -19,8 +19,11 @@ module GraphqlRbs
     sig { returns(String) }
     def body; end
 
-    sig { params(status: Integer, body: String).void }
-    def initialize(status, body); end
+    sig { returns(T::Hash[String, String]) }
+    def headers; end
+
+    sig { params(status: Integer, body: String, headers: T::Hash[String, String]).void }
+    def initialize(status, body, headers = {}); end
   end
 
   class StreamInterrupted < StandardError; end
@@ -158,8 +161,8 @@ module GraphqlRbs
     end
     def payload(document, operation_name, variables); end
 
-    sig { params(status: Integer, body: String).returns(T::Hash[String, T.untyped]) }
-    def parse(status, body); end
+    sig { params(status: Integer, body: String, headers: T::Hash[String, String]).returns(T::Hash[String, T.untyped]) }
+    def parse(status, body, headers = {}); end
   end
 
   class Faraday < Client

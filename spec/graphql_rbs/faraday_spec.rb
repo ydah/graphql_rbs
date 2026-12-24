@@ -67,7 +67,9 @@ RSpec.describe GraphqlRbs::Faraday do
   it "returns a GraphQL body whatever the status is, and raises HTTPError for any other body" do
     expect(client(400, '{"errors":[{"message":"bad"}]}').post("{ a }", "Q", {}))
       .to eq({ "errors" => [{ "message" => "bad" }] })
-    expect { client(502, "<html>").post("{ a }", "Q", {}) }
-      .to raise_error(GraphqlRbs::HTTPError) { |e| expect([e.status, e.body]).to eq([502, "<html>"]) }
+    expect { client(502, "<html>", content_type: "text/html").post("{ a }", "Q", {}) }
+      .to raise_error(GraphqlRbs::HTTPError) { |e|
+        expect([e.status, e.body, e.headers]).to eq([502, "<html>", { "content-type" => "text/html" }])
+      }
   end
 end

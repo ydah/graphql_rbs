@@ -18,7 +18,8 @@ module GraphqlRbs
       response = form ? post_form(form) : @connection.post(nil, JSON.generate(payload), HEADERS)
       # The connection's own middleware may have parsed the body.
       body = response.body
-      parse(response.status, body.is_a?(String) ? body : JSON.generate(body))
+      headers = response.headers.to_h { |name, value| [name.downcase, value.to_s] }
+      parse(response.status, body.is_a?(String) ? body : JSON.generate(body), headers)
     end
 
     private

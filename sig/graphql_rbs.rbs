@@ -9,7 +9,8 @@ module GraphqlRbs
   class HTTPError < StandardError
     attr_reader status: Integer
     attr_reader body: String
-    def initialize: (Integer status, String body) -> void
+    attr_reader headers: Hash[String, String]
+    def initialize: (Integer status, String body, ?Hash[String, String] headers) -> void
   end
 
   class StreamInterrupted < StandardError
@@ -82,7 +83,7 @@ module GraphqlRbs
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def form: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
     def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
-    def parse: (Integer status, String body) -> Hash[String, untyped]
+    def parse: (Integer status, String body, ?Hash[String, String] headers) -> Hash[String, untyped]
   end
 
   class Faraday < Client

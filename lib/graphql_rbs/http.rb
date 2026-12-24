@@ -28,7 +28,7 @@ module GraphqlRbs
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
       response = send_request(build_request(document, operation_name, variables))
-      parse(response.code.to_i, response.body.to_s)
+      parse(response.code.to_i, response.body.to_s, response.each_header.to_h)
     end
 
     # Runs a subscription over Server-Sent Events, in the "distinct connections mode" of the graphql-sse protocol. It
@@ -79,7 +79,9 @@ module GraphqlRbs
 
     #: (Net::HTTPResponse response, String operation_name) { (Hash[String, untyped]) -> void } -> void
     def read_stream(response, operation_name, &block)
-      return block.call(parse(response.code.to_i, response.read_body.to_s)) unless event_stream?(response)
+      unless event_stream?(response)
+        return block.call(parse(response.code.to_i, response.read_body.to_s, response.each_header.to_h))
+      end
 
       events = EventStream.new
       response.read_body do |chunk|

@@ -16,6 +16,7 @@
 - `graphql-rbs schema fetch` writes SDL unless the file name ends in `.json`
 - Input objects with `@oneOf` take exactly one field
 - `generate` and `check` warn about the deprecated fields, arguments and enum values that the operations use
+- `GraphqlRbs::HTTPError#headers`, for example to read `retry-after`
 - Rails can load the generated files by itself; see the README
 
 ### Changed

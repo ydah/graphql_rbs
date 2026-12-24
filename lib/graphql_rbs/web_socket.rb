@@ -110,7 +110,7 @@ module GraphqlRbs
 
           @driver.parse(data)
           status = @driver.status
-          raise HTTPError.new(status, end_reason) if status && status != 101
+          raise HTTPError.new(status, end_reason, @driver.headers.to_h) if status && status != 101
         end
         @messages.shift
       end

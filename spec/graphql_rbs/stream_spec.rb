@@ -66,7 +66,9 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
       expect(stream(client)).to eq([{ "errors" => [{ "message" => "no" }] }])
     end
     serve("502 Bad Gateway\r\nContent-Type: text/html", "<html>") do |client, _|
-      expect { stream(client) }.to raise_error(GraphqlRbs::HTTPError, /502/)
+      expect { stream(client) }.to raise_error(GraphqlRbs::HTTPError, /502/) { |error|
+        expect(error.headers).to include("content-type" => "text/html")
+      }
     end
   end
 

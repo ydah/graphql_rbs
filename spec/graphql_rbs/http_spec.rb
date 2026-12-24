@@ -111,9 +111,10 @@ RSpec.describe GraphqlRbs::HTTP do
   end
 
   it "raises HTTPError when the body is not a GraphQL response" do
-    serve(["502 Bad Gateway", "<html>oops</html>"]) do |url, _|
-      expect { described_class.new(url).post("{ a }", "Q", {}) }
-        .to raise_error(GraphqlRbs::HTTPError) { |e| expect([e.status, e.body]).to eq([502, "<html>oops</html>"]) }
+    serve(["429 Too Many Requests\r\nRetry-After: 60", "<html>oops</html>"]) do |url, _|
+      expect { described_class.new(url).post("{ a }", "Q", {}) }.to raise_error(GraphqlRbs::HTTPError) { |e|
+        expect([e.status, e.body, e.headers["retry-after"]]).to eq([429, "<html>oops</html>", "60"])
+      }
     end
   end
 

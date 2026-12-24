@@ -20,7 +20,7 @@ module GraphqlRbs
       FragmentModule = Data.define(:const, :fields, :includes, :children)
       Enum = Data.define(:const, :values)
       Argument = Data.define(:key, :name, :type, :optional)
-      InputObject = Data.define(:const, :fields)
+      InputObject = Data.define(:const, :fields, :one_of)
       # document is the exact value of the generated DOCUMENT constant, which always ends with one newline.
       Operation = Data.define(:const, :name, :type, :file, :source, :document, :variables, :data, :children) do
         def subscription? = type == "subscription"
@@ -363,7 +363,8 @@ module GraphqlRbs
           const = const_in("#{namespace}::Types", type.graphql_name)
           unless @types.key?(type.graphql_name)
             @types[type.graphql_name] = nil
-            @types[type.graphql_name] = InputObject.new(const:, fields: input_fields(type, const))
+            fields = input_fields(type, const)
+            @types[type.graphql_name] = InputObject.new(const:, fields:, one_of: type.one_of?)
           end
           Named.new(kind: :input, const:, rbs: const)
         end
@@ -373,6 +374,7 @@ module GraphqlRbs
             field_type = wrap(arg.type) { |t| input_leaf(t) }
             name = @naming.method_name(arg.graphql_name, "#{const}##{arg.graphql_name}")
             optional = field_type.is_a?(Nullable) || arg.default_value?
+            field_type = field_type.of if type.one_of? # takes no null
             Argument.new(key: arg.graphql_name, name:, type: field_type, optional:)
           end
           @naming.unique!(fields.map(&:name), const)

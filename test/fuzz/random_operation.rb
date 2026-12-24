@@ -25,7 +25,7 @@ class RandomOperation
     @implements = @objects.to_h { |object| [object, @interfaces.select { object == "Aa" || chance(0.6) }] }
     @members = @unions.to_h { |union| [union, @objects.sample(1 + random.rand(@objects.size), random:)] }
     @fields = output_fields
-    @inputs = %w[InA InB].each_with_index.to_h { |name, i| [name, arguments_of(INPUT_NAMES, i)] }
+    @inputs = input_fields
     flag = Argument.new("Boolean!", nil)
     @variables = { "inc" => flag, "ski" => flag, **arguments_of(NAMES, -1) }
     @schema = definitions.join("\n")
@@ -88,6 +88,13 @@ class RandomOperation
     fields.merge("Query" => NAMES.first(4).to_h { |name| [name, wrap(pick(composites))] })
   end
 
+  # Every field of the @oneOf input is nullable, and id ends the nesting.
+  def input_fields
+    one = arguments_of(INPUT_NAMES, 1).transform_values { |argument| Argument.new(argument.type.chomp("!"), nil) }
+    { "InA" => arguments_of(INPUT_NAMES, 0), "InB" => arguments_of(INPUT_NAMES, 1),
+      "One" => one.merge("id" => Argument.new("ID", nil)) }
+  end
+
   # Only a later input may be required inside an input, so that finite values exist.
   def arguments_of(names, level)
     names.sample(2 + @random.rand(4), random: @random).to_h do |name|
@@ -97,8 +104,8 @@ class RandomOperation
   end
 
   def argument_type(level)
-    input = @random.rand(2) if chance(0.4)
-    type = input ? %w[InA InB][input] : pick(LEAVES)
+    input = @random.rand(3) if chance(0.4)
+    type = input ? %w[InA InB One][input] : pick(LEAVES)
     type = "#{type}!" if chance(0.5) && (input.nil? || input > level)
     return type unless chance(0.3)
 
@@ -110,7 +117,7 @@ class RandomOperation
     block = ->(fields) { "{ #{fields.map { |name, type| "#{name}: #{type}" }.join(" ")} }" }
     echo = @variables.transform_values(&:type).map { |name, type| "#{name}: #{type}" }.join(" ")
     ["enum Color { RED green _x }", "scalar Pair", "scalar JSON",
-     *@inputs.map { |name, fields| "input #{name} #{block.call(fields)}" },
+     *@inputs.map { |name, fields| "input #{name}#{" @oneOf" if name == "One"} #{block.call(fields)}" },
      *@interfaces.map { |name| "interface #{name} #{block.call(@fields[name])}" },
      *@objects.map { |name| "type #{name}#{implements(name)} #{block.call(@fields[name])}" },
      *@members.map { |name, members| "union #{name} = #{members.join(" | ")}" },
@@ -217,6 +224,8 @@ class RandomOperation
   def present(type, depth, namespace)
     return present_list(type[1..-2], depth, namespace) if type.start_with?("[")
 
+    return present_one(depth, namespace) if type == "One"
+
     if @inputs.key?(type)
       given, sent = fill(@inputs[type], depth + 1, namespace) { |name| self.class.reader(name) }
       return [namespace::Types.const_get(type).new(**given), sent]
@@ -227,6 +236,12 @@ class RandomOperation
     when "Pair" then [PairCoder.decode(json), json]
     else [json, json]
     end
+  end
+
+  def present_one(depth, namespace)
+    name = depth > 3 ? "id" : pick(@inputs["One"].keys)
+    ruby, json = present(@inputs["One"][name].type, depth + 1, namespace)
+    [namespace::Types::One.new(self.class.reader(name).to_sym => ruby), { name => json }]
   end
 
   def present_list(item, depth, namespace)

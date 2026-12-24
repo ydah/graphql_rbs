@@ -30,7 +30,7 @@ module GraphqlRbs
     # { "rbi" => { "name.rbi" => source } } { "persisted" => { path => json } } and
     # { "testing" => { path => source } } when the config asks for them.
     def self.generate(config)
-      schema = SchemaLoader.load(File.join(config.root, config.schema))
+      schema = SchemaLoader.load(File.expand_path(config.schema, config.root))
       sources = DocumentLoader.load(config.root, config.documents)
       document = GraphQL::Language::Nodes::Document.new(definitions: sources.flat_map { |s| s.document.definitions })
       Validator.validate!(schema, document, config)

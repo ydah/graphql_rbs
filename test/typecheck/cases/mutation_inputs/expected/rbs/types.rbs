@@ -2,6 +2,13 @@
 
 module Todo
   module Types
+    class AssigneeInput < GraphqlRbs::Object
+      attr_reader email: String?
+      attr_reader team_id: String?
+      def initialize: (?email: String?, ?team_id: String?) -> void
+      def to_graphql: () -> Hash[String, untyped]
+    end
+
     class MetaInput < GraphqlRbs::Object
       attr_reader source: String
       attr_reader label: (String | GraphqlRbs::Null)?
@@ -23,8 +30,9 @@ module Todo
       attr_reader files: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?
       attr_reader priority: (Todo::Types::Priority | GraphqlRbs::Null)?
       attr_reader meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?
+      attr_reader assignee: (Todo::Types::AssigneeInput | GraphqlRbs::Null)?
       attr_reader subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?
-      def initialize: (title: String, ?note: (String | GraphqlRbs::Null)?, ?due: (Time | GraphqlRbs::Null)?, ?tags: (Array[String] | GraphqlRbs::Null)?, ?files: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?, ?priority: (Todo::Types::Priority | GraphqlRbs::Null)?, ?meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?, ?subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?) -> void
+      def initialize: (title: String, ?note: (String | GraphqlRbs::Null)?, ?due: (Time | GraphqlRbs::Null)?, ?tags: (Array[String] | GraphqlRbs::Null)?, ?files: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?, ?priority: (Todo::Types::Priority | GraphqlRbs::Null)?, ?meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?, ?assignee: (Todo::Types::AssigneeInput | GraphqlRbs::Null)?, ?subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?) -> void
       def to_graphql: () -> Hash[String, untyped]
     end
   end

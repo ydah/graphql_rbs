@@ -11,6 +11,11 @@ input MetaInput {
   source: String!
 }
 
+input AssigneeInput @oneOf {
+  email: String
+  team_id: ID
+}
+
 input TaskInput {
   title: String!
   note: String
@@ -19,6 +24,7 @@ input TaskInput {
   files: [Upload!]
   priority: Priority = LOW
   meta: MetaInput
+  assignee: AssigneeInput
   subtasks: [TaskInput!]
 }
 

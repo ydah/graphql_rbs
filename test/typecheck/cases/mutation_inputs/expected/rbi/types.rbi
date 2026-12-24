@@ -3,6 +3,20 @@
 
 module Todo
   module Types
+    class AssigneeInput < GraphqlRbs::Object
+      sig { returns(T.nilable(String)) }
+      def email; end
+
+      sig { returns(T.nilable(String)) }
+      def team_id; end
+
+      sig { params(email: T.nilable(String), team_id: T.nilable(String)).void }
+      def initialize(email: nil, team_id: nil); end
+
+      sig { returns(T::Hash[String, T.untyped]) }
+      def to_graphql; end
+    end
+
     class MetaInput < GraphqlRbs::Object
       sig { returns(String) }
       def source; end
@@ -47,11 +61,14 @@ module Todo
       sig { returns(T.nilable(T.any(Todo::Types::MetaInput, GraphqlRbs::Null))) }
       def meta; end
 
+      sig { returns(T.nilable(T.any(Todo::Types::AssigneeInput, GraphqlRbs::Null))) }
+      def assignee; end
+
       sig { returns(T.nilable(T.any(T::Array[Todo::Types::TaskInput], GraphqlRbs::Null))) }
       def subtasks; end
 
-      sig { params(title: String, note: T.nilable(T.any(String, GraphqlRbs::Null)), due: T.nilable(T.any(Time, GraphqlRbs::Null)), tags: T.nilable(T.any(T::Array[String], GraphqlRbs::Null)), files: T.nilable(T.any(T::Array[GraphqlRbs::Upload], GraphqlRbs::Null)), priority: T.nilable(T.any(Todo::Types::Priority, GraphqlRbs::Null)), meta: T.nilable(T.any(Todo::Types::MetaInput, GraphqlRbs::Null)), subtasks: T.nilable(T.any(T::Array[Todo::Types::TaskInput], GraphqlRbs::Null))).void }
-      def initialize(title:, note: nil, due: nil, tags: nil, files: nil, priority: nil, meta: nil, subtasks: nil); end
+      sig { params(title: String, note: T.nilable(T.any(String, GraphqlRbs::Null)), due: T.nilable(T.any(Time, GraphqlRbs::Null)), tags: T.nilable(T.any(T::Array[String], GraphqlRbs::Null)), files: T.nilable(T.any(T::Array[GraphqlRbs::Upload], GraphqlRbs::Null)), priority: T.nilable(T.any(Todo::Types::Priority, GraphqlRbs::Null)), meta: T.nilable(T.any(Todo::Types::MetaInput, GraphqlRbs::Null)), assignee: T.nilable(T.any(Todo::Types::AssigneeInput, GraphqlRbs::Null)), subtasks: T.nilable(T.any(T::Array[Todo::Types::TaskInput], GraphqlRbs::Null))).void }
+      def initialize(title:, note: nil, due: nil, tags: nil, files: nil, priority: nil, meta: nil, assignee: nil, subtasks: nil); end
 
       sig { returns(T::Hash[String, T.untyped]) }
       def to_graphql; end

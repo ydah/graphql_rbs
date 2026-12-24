@@ -359,7 +359,7 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(rake(rakefile, "graphql_rbs:generate").last.exitstatus).to eq(0)
       expect(rake(rakefile, "graphql_rbs:check").last.exitstatus).to eq(0)
       out, status = rake(rakefile, "graphql_rbs:schema:fetch[http://127.0.0.1:1/]")
-      expect([status.exitstatus, out]).to match([1, /writes JSON, but graphql_rbs.yml names schema.graphql/])
+      expect([status.exitstatus, out]).to match([1, /graphql-rbs: .*refused/i])
     end
 
     it "come with the gem in a Rails app, without loading the generator" do
@@ -376,25 +376,109 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
-  it "fetches the schema by introspection" do
-    body = JSON.generate(GraphQL::Schema.from_definition(schema).execute(GraphQL::Introspection::INTROSPECTION_QUERY).to_h)
-    server = TCPServer.new("127.0.0.1", 0)
-    seen = Thread.new do
-      socket = server.accept
-      head = socket.gets("\r\n\r\n")
-      socket.read(head[/^content-length: (\d+)/i, 1].to_i)
-      socket.write("HTTP/1.1 200 OK\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
-      socket.close
-      head
+  describe "schema fetch" do
+    let(:sdl) do
+      <<~GRAPHQL
+        type Query {
+          find(by: By!, old: Int @deprecated(reason: "x")): Node
+        }
+
+        input By @oneOf {
+          id: ID
+          name: String
+        }
+
+        interface Entity {
+          id: ID
+        }
+
+        interface Node implements Entity {
+          id: ID
+        }
+
+        type User implements Entity & Node {
+          id: ID
+        }
+
+        scalar Url @specifiedBy(url: "https://example.com/url")
+      GRAPHQL
     end
-    output = File.join(@dir, "schema.json")
-    config = project(@dir, {}, schema, "schema" => "schema.json")
-    status, = cli("schema", "fetch", "http://127.0.0.1:#{server.addr[1]}/", "-c", config, "-H",
-                  "Authorization: bearer x")
-    expect(status).to eq(0)
-    expect(seen.value).to match(/^authorization: bearer x\r$/i)
-    expect(GraphqlRbs::Codegen::SchemaLoader.load(output).get_type("User").fields.keys).to include("fooBar")
+
+    # Answers over HTTP like a server with the schema and returns what it received. The block may change an answer.
+    def serve(sdl)
+      schema = GraphQL::Schema.from_definition(sdl)
+      server = TCPServer.new("127.0.0.1", 0)
+      seen = []
+      thread = Thread.new do
+        loop do
+          socket = server.accept
+          head = socket.gets("\r\n\r\n")
+          document = JSON.parse(socket.read(head[/^content-length: (\d+)/i, 1].to_i))["query"]
+          seen << [head, document]
+          answer = schema.execute(document).to_h
+          body = JSON.generate(block_given? ? yield(answer) : answer)
+          socket.write("HTTP/1.1 200 OK\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
+          socket.close
+        end
+      end
+      [server, thread, seen]
+    end
+
+    def fetch(sdl, *args, &)
+      server, thread, seen = serve(sdl, &)
+      result = cli("schema", "fetch", "http://127.0.0.1:#{server.addr[1]}/", *args)
+      expect(result).to eq([0, "", ""])
+      seen
+    ensure
+      thread.kill
+      server.close
+    end
+
+    it "writes all that the server tells about its schema to the config's schema file, as SDL" do
+      config = project(@dir, {}, "")
+      seen = fetch(sdl, "-c", config, "-H", "Authorization: bearer x")
+      expect(seen.map(&:first)).to all(match(/^authorization: bearer x\r$/i))
+      expect(File.read(File.join(@dir, "schema.graphql"))).to eq(GraphQL::Schema.from_definition(sdl).to_definition)
+    end
+
+    it "writes JSON that loads as the same schema" do
+      output = File.join(@dir, "schema.json")
+      fetch(sdl, "-o", output)
+      loaded = GraphqlRbs::Codegen::SchemaLoader.load(output)
+      expect(loaded.to_definition).to eq(GraphQL::Schema.from_definition(sdl).to_definition)
+    end
+
+    it "does not ask an older server for what it does not know" do
+      output = File.join(@dir, "schema.graphql")
+      seen = fetch(sdl, "-o", output) do |answer|
+        answer["data"].each_value do |type|
+          next unless type.is_a?(Hash) && type.key?("fields")
+
+          type["fields"].reject! { |field| %w[isOneOf specifiedByURL isDeprecated].include?(field["name"]) }
+        end
+        answer
+      end
+      expect(seen.last.last).not_to match(/isOneOf|specifiedByURL|(args|inputFields)\(includeDeprecated/)
+      expect(File.read(output)).to include("find(by: By!): Node")
+    end
+  end
+
+  it "sends exactly one field of a @oneOf input" do
+    config = project(@dir, { "find.graphql" => "query Find($by: By!) { find(by: $by) }" }, <<~GRAPHQL)
+      input By @oneOf { id: ID admin: Boolean }
+      type Query { find(by: By!): Int }
+    GRAPHQL
+    expect(cli("generate", "-c", config).first).to eq(0)
+    load File.join(@dir, "gen/types.rb")
+    expect(Api::Types::By.new(admin: false).to_graphql).to eq({ "admin" => false })
+    expect { Api::Types::By.new }.to raise_error(ArgumentError, "By takes exactly one of id, admin")
+    expect { Api::Types::By.new(id: "1", admin: true) }.to raise_error(ArgumentError)
   ensure
-    server&.close
+    Object.send(:remove_const, :Api) if defined?(Api)
+  end
+
+  it "reads a schema by its absolute path" do
+    config = project(@dir, { "user.graphql" => query }, schema, "schema" => File.join(@dir, "schema.graphql"))
+    expect(cli("generate", "-c", config).first).to eq(0)
   end
 end

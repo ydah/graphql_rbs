@@ -13,6 +13,8 @@
 - Rake tasks `graphql_rbs:generate`, `graphql_rbs:check` and `graphql_rbs:schema:fetch`, added to Rails apps by a Railtie
 - `persisted_documents` in the config writes the documents by their SHA-256, and `payload` of `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` can be overridden to send the hash
 - `graphql-rbs schema fetch` without `-o` writes to the schema file named in the config
+- `graphql-rbs schema fetch` writes SDL unless the file name ends in `.json`
+- Input objects with `@oneOf` take exactly one field
 
 ### Changed
 
@@ -23,6 +25,9 @@
 
 ### Fixed
 
+- `graphql-rbs schema fetch` keeps deprecated arguments and input fields. An operation that uses one was refused as invalid
+- `graphql-rbs schema fetch` prints one line, not a backtrace, when the server cannot be reached or refuses the request
+- `schema` in the config may be an absolute path
 - A variable whose scalar is an array in Ruby, such as a range sent as `"1..2"`, is encoded as a whole. The coder used to receive each element
 - `OPERATION_NAME` is the name written in the document. An operation such as `query getUser` was sent as `GetUser`, which servers reject
 - Fields are nullable when a selection under `@include` or `@skip` is merged with one that is always present. Decoding such a response raised `DecodeError`. A fragment whose object can appear without the fragment's fields is now an error

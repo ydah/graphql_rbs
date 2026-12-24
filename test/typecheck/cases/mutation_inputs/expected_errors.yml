@@ -19,3 +19,6 @@
 - line: 10
   steep: "Cannot pass a value of type `::Array[::String]` as an argument of type `(::Array[::GraphqlRbs::Upload] | ::GraphqlRbs::Null | nil)`"
   sorbet: "Expected `T.nilable(T.any(T::Array[GraphqlRbs::Upload], GraphqlRbs::Null))` but found `[String(\"a.txt\")]`"
+- line: 11
+  steep: "Cannot pass a value of type `::GraphqlRbs::Null` as an argument of type `(::String | nil)`"
+  sorbet: "Expected `T.nilable(String)` but found `GraphqlRbs::Null` for argument `email`"

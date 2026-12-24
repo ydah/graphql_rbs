@@ -4,6 +4,30 @@
 
 module Todo
   module Types
+    class AssigneeInput < GraphqlRbs::Object
+      #: String?
+      attr_reader :email
+
+      #: String?
+      attr_reader :team_id
+
+      #: (?email: String?, ?team_id: String?) -> void
+      def initialize(email: nil, team_id: nil)
+        unless [email, team_id].compact.size == 1
+          raise ArgumentError, "AssigneeInput takes exactly one of email, team_id"
+        end
+
+        @email = email
+        @team_id = team_id
+        freeze
+      end
+
+      #: -> Hash[String, untyped]
+      def to_graphql
+        GraphqlRbs.variables({ "email" => @email, "team_id" => @team_id })
+      end
+    end
+
     class MetaInput < GraphqlRbs::Object
       #: String
       attr_reader :source
@@ -60,11 +84,14 @@ module Todo
       #: (Todo::Types::MetaInput | GraphqlRbs::Null)?
       attr_reader :meta
 
+      #: (Todo::Types::AssigneeInput | GraphqlRbs::Null)?
+      attr_reader :assignee
+
       #: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?
       attr_reader :subtasks
 
-      #: (title: String, ?note: (String | GraphqlRbs::Null)?, ?due: (Time | GraphqlRbs::Null)?, ?tags: (Array[String] | GraphqlRbs::Null)?, ?files: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?, ?priority: (Todo::Types::Priority | GraphqlRbs::Null)?, ?meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?, ?subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?) -> void
-      def initialize(title:, note: nil, due: nil, tags: nil, files: nil, priority: nil, meta: nil, subtasks: nil)
+      #: (title: String, ?note: (String | GraphqlRbs::Null)?, ?due: (Time | GraphqlRbs::Null)?, ?tags: (Array[String] | GraphqlRbs::Null)?, ?files: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?, ?priority: (Todo::Types::Priority | GraphqlRbs::Null)?, ?meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?, ?assignee: (Todo::Types::AssigneeInput | GraphqlRbs::Null)?, ?subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?) -> void
+      def initialize(title:, note: nil, due: nil, tags: nil, files: nil, priority: nil, meta: nil, assignee: nil, subtasks: nil)
         @title = title
         @note = note
         @due = due
@@ -72,13 +99,14 @@ module Todo
         @files = files
         @priority = priority
         @meta = meta
+        @assignee = assignee
         @subtasks = subtasks
         freeze
       end
 
       #: -> Hash[String, untyped]
       def to_graphql
-        GraphqlRbs.variables({ "title" => @title, "note" => @note, "due" => GraphqlRbs.map(@due) { |v| GraphqlRbs::Scalars::ISO8601Time.encode(v) }, "tags" => @tags, "files" => GraphqlRbs.map(@files, 1) { |v| GraphqlRbs::Scalars::Passthrough.encode(v) }, "priority" => @priority, "meta" => @meta, "subtasks" => @subtasks })
+        GraphqlRbs.variables({ "title" => @title, "note" => @note, "due" => GraphqlRbs.map(@due) { |v| GraphqlRbs::Scalars::ISO8601Time.encode(v) }, "tags" => @tags, "files" => GraphqlRbs.map(@files, 1) { |v| GraphqlRbs::Scalars::Passthrough.encode(v) }, "priority" => @priority, "meta" => @meta, "assignee" => @assignee, "subtasks" => @subtasks })
       end
     end
   end

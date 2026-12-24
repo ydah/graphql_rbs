@@ -65,13 +65,13 @@ A coder of your own is any class with `self.decode(json_value)` and `self.encode
 ```sh
 bundle exec graphql-rbs generate        # writes the files
 bundle exec graphql-rbs check           # exits 1 and prints a diff when files are out of date
-bundle exec graphql-rbs schema fetch https://api.github.com/graphql -o schema/github.json \
+bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
   -H "Authorization: bearer $GITHUB_TOKEN"
 ```
 
 `generate` validates every operation against the schema and reports errors as `file:line:column: message`. The output is deterministic: the same inputs always produce the same bytes.
 
-Without `-o`, `schema fetch` writes to the `schema` file named in the config, which must end in `.json`.
+`schema fetch` writes to the `schema` file named in the config, or to the path after `-o`: JSON when the name ends in `.json`, SDL otherwise. It asks for deprecated arguments, `@oneOf` and the other newer parts of introspection when the server knows them.
 
 In a Rails app the codegen gem adds the same commands as Rake tasks. Elsewhere, put `require "graphql_rbs/codegen/tasks"` in the Rakefile.
 
@@ -130,6 +130,7 @@ The generated code follows these rules:
 
 - Results are frozen value objects with `==`, `to_h`, and pattern matching. `<Operation>::Data.from_h(hash)` builds one from a hash, which is useful in tests. A missing non-null field, or a value a scalar coder rejects, raises `GraphqlRbs::DecodeError` with its path, such as `actor.owner.name`.
 - A nullable variable or input field accepts nil to omit it, or `GraphqlRbs::NULL` to send an explicit `null`.
+- An input object with `@oneOf` raises an `ArgumentError` unless exactly one of its fields is given.
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this.
 
 `GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`.

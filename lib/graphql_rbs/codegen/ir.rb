@@ -120,6 +120,7 @@ module GraphqlRbs
           operations = @operations.map { |op| operation(op, printed) }.sort_by(&:file)
           check_operation_names(operations)
           fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
+          check_constants(@types.values + fragments)
           Program.new(types: @types.values.sort_by(&:const), operations:,
                       fragments: IR.keep_narrowing_overrides(IR.dependency_order(fragments)))
         ensure
@@ -150,6 +151,12 @@ module GraphqlRbs
           clash = operations.map(&:file).tally.find { |_, n| n > 1 }&.first ||
                   operations.map(&:file).find { |f| %w[types fragments index].include?(f) }
           raise Error, "operation names must map to distinct file names; #{clash}.rb is ambiguous" if clash
+        end
+
+        # Names that differ only in the case of their first letter would define one class twice.
+        def check_constants(nodes)
+          clash = nodes.map(&:const).tally.find { |_, n| n > 1 }&.first
+          raise Error, "#{clash}: more than one type or fragment maps to this name" if clash
         end
 
         def used_fragments(selections, found = [])
@@ -383,11 +390,7 @@ module GraphqlRbs
 
         def enum(type)
           const = const_in("#{namespace}::Types", type.graphql_name)
-          @types[type.graphql_name] ||= begin
-            values = type.values.keys.map { |v| [@naming.enum_constant(v, const), v] }
-            @naming.unique!(values.map(&:first), const)
-            Enum.new(const:, values:)
-          end
+          @types[type.graphql_name] ||= Enum.new(const:, values: @naming.enum_constants(type.values.keys, const))
           const
         end
 

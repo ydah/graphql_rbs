@@ -189,7 +189,7 @@ In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data
 
 #### Persisted documents
 
-With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server. Servers differ in how a client names a document, so override `payload`, which `HTTP` and `Faraday` share, to send what yours expects:
+With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server; [graphql-transport](https://github.com/ydah/graphql-transport) takes it as `persisted_documents:`. Servers differ in how a client names a document, so override `payload`, which `HTTP` and `Faraday` share, to send what yours expects:
 
 ```ruby
 class PersistedHTTP < GraphqlRbs::HTTP

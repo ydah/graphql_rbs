@@ -127,6 +127,42 @@ module GraphqlRbs
     def connect: () -> untyped
   end
 
+  class WebSocket < Client
+    PROTOCOL: String
+    @uri: URI::Generic
+    @headers: ^() -> Hash[String, String]
+    @connection_params: ^() -> Hash[String, untyped]?
+    @timeout: Numeric
+    def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?connection_params: ^() -> Hash[String, untyped]?, ?timeout: Numeric) -> void
+
+    private
+
+    def run: (Connection connection, String operation_name, Hash[String, untyped] subscribe) { (Hash[String, untyped]) -> void } -> void
+
+    public
+
+    # untyped sockets, so that users need not add socket and openssl to their Steepfile.
+    class Connection
+      attr_reader url: String
+      attr_reader end_reason: String
+      @messages: Array[Hash[String, untyped]]
+      @driver: untyped
+      @timeout: Numeric
+      @tcp: untyped
+      @io: untyped
+      def initialize: (URI::Generic uri, Hash[String, String] headers, Numeric timeout) -> void
+      def write: (String data) -> void
+      def write_message: (Hash[String, untyped] message) -> void
+      def read_message: () -> Hash[String, untyped]?
+      def close: () -> void
+
+      private
+
+      def start_tls: (String hostname) -> void
+      def wait: () { () -> untyped } -> untyped
+    end
+  end
+
   module Testing
     self.@shapes: Hash[String, untyped]
     def self.register: (String operation, Hash[String, untyped] shape) -> void

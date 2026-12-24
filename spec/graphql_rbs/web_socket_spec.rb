@@ -1,0 +1,161 @@
+# frozen_string_literal: true
+
+require "openssl"
+require "socket"
+require "tempfile"
+require "websocket/driver"
+
+RSpec.describe GraphqlRbs::WebSocket do
+  # The server's end of one connection. It answers each message with the block's messages; :close and :drop end it.
+  peer_class = Class.new do
+    attr_reader :env, :received
+
+    def initialize(socket, &answer)
+      @socket = socket
+      head = socket.gets("\r\n\r\n")
+      @env = { "REQUEST_METHOD" => "GET" }
+      head.scan(/^([\w-]+): (.*)\r$/) { |name, value| @env["HTTP_#{name.upcase.tr("-", "_")}"] = value }
+      @received = []
+      @driver = WebSocket::Driver.rack(self, protocols: ["graphql-transport-ws"])
+      @driver.on(:message) { |event| respond(answer, JSON.parse(event.data)) }
+      @driver.on(:close) { |event| @received << event.code }
+    end
+
+    def write(data) = @socket.write(data)
+
+    def run
+      @driver.start
+      @driver.parse(@socket.readpartial(4096)) until @driver.state == :closed || @socket.closed?
+    rescue EOFError, Errno::EPIPE, Errno::ECONNRESET
+      nil
+    end
+
+    private
+
+    def respond(answer, message)
+      @received << message
+      [answer.call(message)].flatten.compact.each do |reply|
+        case reply
+        when :close then @driver.close("Forbidden", 4403)
+        when :drop then @socket.close
+        else @driver.text(JSON.generate(reply))
+        end
+      end
+    end
+  end
+
+  define_method(:serve) do |tls: nil, **options, &answer|
+    tcp = TCPServer.new("127.0.0.1", 0)
+    server = tls ? OpenSSL::SSL::SSLServer.new(tcp, tls) : tcp
+    thread = Thread.new do
+      socket = server.accept
+      peer_class.new(socket, &answer).tap(&:run)
+    rescue OpenSSL::SSL::SSLError
+      nil
+    ensure
+      socket&.close
+    end
+    client = described_class.new("#{tls ? "wss" : "ws"}://localhost:#{tcp.addr[1]}/graphql", timeout: 5, **options)
+    [client, thread]
+  end
+
+  def stream(client)
+    [].tap { |events| client.stream("subscription S { a }", "S", { "x" => 1 }) { |response| events << response } }
+  end
+
+  def event(value) = { "id" => "1", "type" => "next", "payload" => { "data" => { "a" => value } } }
+
+  let(:complete) { { "id" => "1", "type" => "complete" } }
+  let(:ack) { { "type" => "connection_ack" } }
+
+  it "subscribes after the acknowledgement and yields every event until the server completes the operation" do
+    client, server = serve(headers: -> { { "X-Token" => "t" } }, connection_params: -> { { "token" => "p" } }) do |m|
+      case m["type"]
+      when "connection_init" then [ack, { "type" => "ping" }]
+      when "pong" then [event("é"), event(2), complete, event(3)]
+      end
+    end
+    expect(stream(client)).to eq([{ "data" => { "a" => "é" } }, { "data" => { "a" => 2 } }])
+
+    peer = server.value
+    expect(peer.env).to include("HTTP_X_TOKEN" => "t", "HTTP_SEC_WEBSOCKET_PROTOCOL" => "graphql-transport-ws")
+    operation = { "query" => "subscription S { a }", "operationName" => "S", "variables" => { "x" => 1 } }
+    expect(peer.received).to eq([{ "type" => "connection_init", "payload" => { "token" => "p" } },
+                                 { "id" => "1", "type" => "subscribe", "payload" => operation },
+                                 { "type" => "pong" }, 1000])
+  end
+
+  it "yields the errors of an operation the server rejects" do
+    client, = serve do |m|
+      m["type"] == "subscribe" ? { "id" => "1", "type" => "error", "payload" => [{ "message" => "no" }] } : ack
+    end
+    expect(stream(client)).to eq([{ "errors" => [{ "message" => "no" }] }])
+  end
+
+  it "raises when the connection ends before the operation completes" do
+    client, = serve { :close }
+    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /stream of S: 4403 Forbidden/)
+    client, = serve { :drop }
+    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the connection was lost/)
+  end
+
+  it "raises when the server stays silent for longer than the timeout" do
+    client, = serve(timeout: 0.1) { nil }
+    expect { stream(client) }.to raise_error(Net::ReadTimeout)
+
+    silent = TCPServer.new("127.0.0.1", 0)
+    client = described_class.new("wss://127.0.0.1:#{silent.addr[1]}/", timeout: 0.1)
+    expect { stream(client) }.to raise_error(Net::ReadTimeout)
+  end
+
+  it "raises HTTPError when the server refuses the upgrade" do
+    tcp = TCPServer.new("127.0.0.1", 0)
+    thread = Thread.new do
+      socket = tcp.accept
+      socket.gets("\r\n\r\n")
+      socket.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+      socket.close
+    end
+    expect { stream(described_class.new("ws://127.0.0.1:#{tcp.addr[1]}/", timeout: 5)) }
+      .to raise_error(GraphqlRbs::HTTPError) { |error| expect(error.status).to eq(403) }
+    thread.join(5)
+  end
+
+  it "closes the connection when the caller breaks out" do
+    client, server = serve { |m| m["type"] == "subscribe" ? event(1) : ack }
+    expect(client.stream("subscription S { a }", "S", {}) { |response| break response }).to eq(event(1)["payload"])
+    expect(server.value.received.last).to eq(1000)
+  end
+
+  it "accepts only certificates it can verify" do
+    key = OpenSSL::PKey::EC.generate("prime256v1")
+    certificate = OpenSSL::X509::Certificate.new
+    certificate.version = 2
+    certificate.serial = 1
+    certificate.subject = certificate.issuer = OpenSSL::X509::Name.parse("/CN=localhost")
+    certificate.public_key = key
+    certificate.not_before = Time.now - 60
+    certificate.not_after = Time.now + 60
+    extensions = OpenSSL::X509::ExtensionFactory.new(certificate, certificate)
+    certificate.add_extension(extensions.create_extension("subjectAltName", "DNS:localhost"))
+    certificate.sign(key, "SHA256")
+    context = OpenSSL::SSL::SSLContext.new
+    context.cert = certificate
+    context.key = key
+
+    client, = serve(tls: context) { ack }
+    expect { stream(client) }.to raise_error(OpenSSL::SSL::SSLError, /certificate verify failed/)
+
+    Tempfile.create("ca") do |file|
+      File.write(file.path, certificate.to_pem)
+      store = OpenSSL::X509::Store.new.tap { |s| s.add_file(file.path) }
+      stub_const("OpenSSL::SSL::SSLContext::DEFAULT_CERT_STORE", store)
+      client, = serve(tls: context) { |m| m["type"] == "subscribe" ? [event(1), complete] : ack }
+      expect(stream(client)).to eq([{ "data" => { "a" => 1 } }])
+    end
+  end
+
+  it "rejects a URL of another scheme" do
+    expect { described_class.new("https://example.com/graphql") }.to raise_error(ArgumentError, /not a ws or wss URL/)
+  end
+end

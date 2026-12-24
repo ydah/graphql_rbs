@@ -10,6 +10,7 @@ require_relative "graphql_rbs/client"
 require_relative "graphql_rbs/event_stream"
 require_relative "graphql_rbs/http"
 require_relative "graphql_rbs/faraday"
+require_relative "graphql_rbs/web_socket"
 require_relative "graphql_rbs/scalars"
 
 module GraphqlRbs

@@ -1,0 +1,152 @@
+# typed: strict
+# frozen_string_literal: true
+
+require "net/http"
+require "socket"
+require "uri"
+
+module GraphqlRbs
+  # Runs subscriptions over the graphql-transport-ws protocol, each on a connection of its own. Needs the
+  # websocket-driver gem.
+  class WebSocket < Client
+    PROTOCOL = "graphql-transport-ws" #: String
+
+    # connection_params returns the payload of connection_init. timeout is how long the server may stay silent, pings
+    # included.
+    #: (
+    #|   String | URI::Generic url, ?headers: ^() -> Hash[String, String],
+    #|   ?connection_params: ^() -> Hash[String, untyped]?, ?timeout: Numeric
+    #| ) -> void
+    def initialize(url, headers: -> { {} }, connection_params: -> {}, timeout: 30)
+      require "websocket/driver"
+      super()
+      uri = URI(url)
+      raise ArgumentError, "not a ws or wss URL: #{url}" unless %w[ws wss].include?(uri.scheme) && uri.hostname
+
+      @uri = uri #: URI::Generic
+      @headers = headers
+      @connection_params = connection_params
+      @timeout = timeout
+    end
+
+    #: (
+    #|   String document, String operation_name, Hash[String, untyped] variables
+    #| ) { (Hash[String, untyped]) -> void } -> void
+    def stream(document, operation_name, variables, &)
+      subscribe = { "id" => "1", "type" => "subscribe", "payload" => payload(document, operation_name, variables) }
+      connection = Connection.new(@uri, @headers.call, @timeout)
+      connection.write_message({ "type" => "connection_init", "payload" => @connection_params.call }.compact)
+      run(connection, operation_name, subscribe, &)
+    ensure
+      connection&.close
+    end
+
+    private
+
+    #: (
+    #|   Connection connection, String operation_name, Hash[String, untyped] subscribe
+    #| ) { (Hash[String, untyped]) -> void } -> void
+    def run(connection, operation_name, subscribe, &block)
+      while (message = connection.read_message)
+        case message["type"]
+        when "connection_ack" then connection.write_message(subscribe)
+        when "ping" then connection.write_message({ "type" => "pong" })
+        when "next" then block.call(message["payload"])
+        when "error" then return block.call({ "errors" => message["payload"] })
+        when "complete" then return
+        end
+      end
+      raise StreamInterrupted, "the server ended the stream of #{operation_name}: #{connection.end_reason}"
+    end
+
+    # A socket and the driver that reads and writes WebSocket frames on it.
+    class Connection
+      # The driver calls url and write.
+      #: String
+      attr_reader :url
+
+      #: String
+      attr_reader :end_reason
+
+      #: (URI::Generic uri, Hash[String, String] headers, Numeric timeout) -> void
+      def initialize(uri, headers, timeout)
+        @url = uri.to_s #: String
+        @end_reason = "the connection was lost" #: String
+        @messages = [] #: Array[Hash[String, untyped]]
+        @driver = ::WebSocket::Driver.client(self, protocols: [PROTOCOL]) #: untyped
+        headers.each { |name, value| @driver.set_header(name, value) }
+        @driver.on(:message) { |event| @messages << JSON.parse(event.data) }
+        @driver.on(:close) { |event| @end_reason = "#{event.code} #{event.reason}".strip }
+        @timeout = timeout #: Numeric
+        options = { connect_timeout: timeout } #: Hash[Symbol, untyped]
+        @tcp = Socket.tcp(uri.hostname.to_s, uri.port.to_i, **options) #: untyped
+        @io = @tcp #: untyped
+        start_tls(uri.hostname.to_s) if uri.scheme == "wss"
+        @driver.start
+      rescue StandardError
+        @tcp&.close
+        raise
+      end
+
+      #: (String data) -> void
+      def write(data)
+        @io.write(data)
+      end
+
+      # The driver holds messages back until the handshake is done.
+      #: (Hash[String, untyped] message) -> void
+      def write_message(message)
+        @driver.text(JSON.generate(message))
+      end
+
+      # Returns nil when the connection has ended.
+      #: -> Hash[String, untyped]?
+      def read_message
+        while @messages.empty?
+          return if @driver.state == :closed
+
+          data = wait { @io.read_nonblock(16_384, exception: false) }
+          return if data.nil?
+
+          @driver.parse(data)
+          status = @driver.status
+          raise HTTPError.new(status, end_reason) if status && status != 101
+        end
+        @messages.shift
+      end
+
+      #: -> void
+      def close
+        @driver.close
+      rescue IOError, SystemCallError, OpenSSL::SSL::SSLError
+        nil # the server is gone already
+      ensure
+        @io.close
+      end
+
+      private
+
+      #: (String hostname) -> void
+      def start_tls(hostname)
+        context = OpenSSL::SSL::SSLContext.new
+        context.set_params # verifies the certificate and its host name
+        @io = OpenSSL::SSL::SSLSocket.new(@tcp, context)
+        @io.sync_close = true
+        @io.hostname = hostname
+        wait { @io.connect_nonblock(exception: false) }
+      end
+
+      # Repeats a nonblocking operation until it is done. IO#timeout does not limit reads from a Socket.
+      #: () { () -> untyped } -> untyped
+      def wait(&)
+        loop do
+          case result = yield
+          when :wait_readable then @tcp.wait_readable(@timeout) || raise(Net::ReadTimeout)
+          when :wait_writable then @tcp.wait_writable(@timeout) || raise(Net::WriteTimeout)
+          else return result
+          end
+        end
+      end
+    end
+  end
+end

@@ -179,6 +179,20 @@ module GraphqlRbs
     def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil), keep_alive: nil); end
   end
 
+  class WebSocket < Client
+    PROTOCOL = T.let(T.unsafe(nil), String)
+
+    sig do
+      params(
+        url: T.any(String, URI::Generic),
+        headers: T.proc.returns(T::Hash[String, String]),
+        connection_params: T.proc.returns(T.nilable(T::Hash[String, T.untyped])),
+        timeout: Numeric
+      ).void
+    end
+    def initialize(url, headers: T.unsafe(nil), connection_params: T.unsafe(nil), timeout: T.unsafe(nil)); end
+  end
+
   module Testing
     sig { params(operation: String, shape: T::Hash[String, T.untyped]).void }
     def self.register(operation, shape); end

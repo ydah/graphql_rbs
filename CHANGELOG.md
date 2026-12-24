@@ -6,6 +6,7 @@
 - `GraphqlRbs::Faraday` sends operations through a Faraday connection
 - `output.rbi` in the config writes RBI files, so that Sorbet needs no experimental options
 - Subscriptions: a generated `subscribe` yields every event, which `GraphqlRbs::HTTP` receives over Server-Sent Events
+- `GraphqlRbs::WebSocket` receives subscriptions over the graphql-transport-ws protocol
 - `GraphqlRbs::Upload` sends a file with `GraphqlRbs::HTTP`, as the GraphQL multipart request specification says
 - `GraphqlRbs::Testing::StubClient` answers operations with registered responses in tests
 - `testing` in the config writes a file from which `GraphqlRbs::Testing.data` builds response data, given only the fields a test is about

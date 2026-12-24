@@ -26,7 +26,8 @@ module Typecheck
   end
 
   def check_runtime
-    files = Dir[File.join(ROOT, "lib/graphql_rbs{,/**/*}.rb")].grep_v(/codegen/)
+    files = Dir[File.join(ROOT, "lib/graphql_rbs{,/**/*}.rb")].grep_v(/codegen/) +
+            [File.join(__dir__, "support/websocket_driver.rbi")]
     compare("steep", steep(ROOT), []) + compare("sorbet", sorbet(ROOT, files), [])
   end
 

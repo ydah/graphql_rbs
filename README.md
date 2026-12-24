@@ -176,6 +176,14 @@ end
 
 `subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection ends first, it raises `GraphqlRbs::StreamInterrupted` or the network error. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. `timeout` is how long the server may send nothing, so set it above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
 
+For a server that sends them over WebSocket with the [graphql-transport-ws protocol](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md), add `websocket-driver` to your Gemfile and pass a `GraphqlRbs::WebSocket` to `subscribe` instead. It only runs subscriptions, so keep a `GraphqlRbs::HTTP` for queries and mutations:
+
+```ruby
+client = GraphqlRbs::WebSocket.new("wss://example.com/graphql/ws", timeout: 60, connection_params: -> { { token: token } })
+```
+
+`connection_params` is what the server receives with `connection_init`, and `headers` works as for `GraphqlRbs::HTTP`. Every subscription opens a connection of its own. While your block runs, the client does not answer the server's pings, and a server may close the connection for that, so hand slow work to a queue or another thread.
+
 In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields.
 
 #### Persisted documents
@@ -270,7 +278,7 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 
 ## Limitations
 
-- `@defer`, `@stream`, and subscriptions over WebSocket are not supported.
+- `@defer` and `@stream` are not supported.
 - `GraphqlRbs::Faraday` does not send files; an operation with one raises an `ArgumentError`.
 - Every operation must have a name.
 - Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.

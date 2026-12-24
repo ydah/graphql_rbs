@@ -12,8 +12,9 @@ client = FakeClient.new(
     }
   }
 )
+file = GraphqlRbs::Upload.new($stdin, filename: "a.txt")
 input = Todo::Types::TaskInput.new(
-  title: "Ship", note: GraphqlRbs::NULL, due: Time.utc(2026, 12, 24, 9), tags: %w[a b],
+  title: "Ship", note: GraphqlRbs::NULL, due: Time.utc(2026, 12, 24, 9), tags: %w[a b], files: [file],
   priority: Todo::Types::Priority::HIGH, meta: Todo::Types::MetaInput.new(source: "cli"),
   subtasks: [Todo::Types::TaskInput.new(title: "Test")]
 )
@@ -21,8 +22,8 @@ payload = Todo::CreateTask.execute(client, input:).data!.create_task
 
 sent = {
   "input" => {
-    "title" => "Ship", "note" => nil, "due" => "2026-12-24T09:00:00Z", "tags" => %w[a b], "priority" => "HIGH",
-    "meta" => { "source" => "cli" }, "subtasks" => [{ "title" => "Test" }]
+    "title" => "Ship", "note" => nil, "due" => "2026-12-24T09:00:00Z", "tags" => %w[a b], "files" => [file],
+    "priority" => "HIGH", "meta" => { "source" => "cli" }, "subtasks" => [{ "title" => "Test" }]
   }
 }
 raise client.last_variables.inspect unless client.last_variables == sent

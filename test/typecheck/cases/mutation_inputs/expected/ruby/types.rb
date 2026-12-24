@@ -51,6 +51,9 @@ module Todo
       #: (Array[String] | GraphqlRbs::Null)?
       attr_reader :tags
 
+      #: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?
+      attr_reader :files
+
       #: (Todo::Types::Priority | GraphqlRbs::Null)?
       attr_reader :priority
 
@@ -60,12 +63,13 @@ module Todo
       #: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?
       attr_reader :subtasks
 
-      #: (title: String, ?note: (String | GraphqlRbs::Null)?, ?due: (Time | GraphqlRbs::Null)?, ?tags: (Array[String] | GraphqlRbs::Null)?, ?priority: (Todo::Types::Priority | GraphqlRbs::Null)?, ?meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?, ?subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?) -> void
-      def initialize(title:, note: nil, due: nil, tags: nil, priority: nil, meta: nil, subtasks: nil)
+      #: (title: String, ?note: (String | GraphqlRbs::Null)?, ?due: (Time | GraphqlRbs::Null)?, ?tags: (Array[String] | GraphqlRbs::Null)?, ?files: (Array[GraphqlRbs::Upload] | GraphqlRbs::Null)?, ?priority: (Todo::Types::Priority | GraphqlRbs::Null)?, ?meta: (Todo::Types::MetaInput | GraphqlRbs::Null)?, ?subtasks: (Array[Todo::Types::TaskInput] | GraphqlRbs::Null)?) -> void
+      def initialize(title:, note: nil, due: nil, tags: nil, files: nil, priority: nil, meta: nil, subtasks: nil)
         @title = title
         @note = note
         @due = due
         @tags = tags
+        @files = files
         @priority = priority
         @meta = meta
         @subtasks = subtasks
@@ -74,7 +78,7 @@ module Todo
 
       #: -> Hash[String, untyped]
       def to_graphql
-        GraphqlRbs.variables({ "title" => @title, "note" => @note, "due" => GraphqlRbs.map(@due) { |v| GraphqlRbs::Scalars::ISO8601Time.encode(v) }, "tags" => @tags, "priority" => @priority, "meta" => @meta, "subtasks" => @subtasks })
+        GraphqlRbs.variables({ "title" => @title, "note" => @note, "due" => GraphqlRbs.map(@due) { |v| GraphqlRbs::Scalars::ISO8601Time.encode(v) }, "tags" => @tags, "files" => GraphqlRbs.map(@files, 1) { |v| GraphqlRbs::Scalars::Passthrough.encode(v) }, "priority" => @priority, "meta" => @meta, "subtasks" => @subtasks })
       end
     end
   end

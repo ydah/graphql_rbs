@@ -117,6 +117,20 @@ module GraphqlRbs
 
   class Null; end
 
+  class Upload
+    sig { returns(T.untyped) }
+    def io; end
+
+    sig { returns(String) }
+    def filename; end
+
+    sig { returns(String) }
+    def content_type; end
+
+    sig { params(io: T.untyped, filename: String, content_type: String).void }
+    def initialize(io, filename: T.unsafe(nil), content_type: T.unsafe(nil)); end
+  end
+
   class Client
     HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
 

@@ -50,6 +50,31 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "sends files as the GraphQL multipart request specification says" do
+    file = GraphqlRbs::Upload.new(File.open(__FILE__), content_type: "text/x-ruby")
+    image = GraphqlRbs::Upload.new(StringIO.new("\x89PNG\r\n".b), filename: "é.png")
+    variables = { "file" => file, "input" => { "files" => [image, nil, file], "name" => "n" } }
+    serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
+      client = described_class.new(url, headers: -> { { "Apollo-Require-Preflight" => "true" } })
+      expect(client.post("{ a }", "Q", variables)).to eq({ "data" => { "a" => 1 } })
+
+      head, body = requests.first
+      expect(head).to match(/^apollo-require-preflight: true\r$/i)
+      boundary = head[%r{^content-type: multipart/form-data; boundary=(.*)\r$}i, 1].delete('"')
+      parts = body.split("--#{boundary}")[1..-2].map { |part| part.delete_prefix("\r\n").split("\r\n\r\n", 2) }
+      expect(parts.map { |part_head, _| part_head.b[/name="(\w+)"/, 1] }).to eq(%w[operations map 0 1])
+      operations, map = parts.first(2).map { |_, json| JSON.parse(json) }
+      expect(operations).to eq({ "query" => "{ a }", "operationName" => "Q", "variables" => {
+                                 "file" => nil, "input" => { "files" => [nil, nil, nil], "name" => "n" }
+                               } })
+      expect(map).to eq({ "0" => ["variables.file", "variables.input.files.2"], "1" => ["variables.input.files.0"] })
+      expect(parts[2].first).to include('filename="http_spec.rb"', "Content-Type: text/x-ruby")
+      expect(parts[2].last).to eq("#{File.binread(__FILE__)}\r\n")
+      expect(parts[3].first.b).to include('filename="é.png"'.b, "Content-Type: application/octet-stream")
+      expect(parts[3].last).to eq("\x89PNG\r\n\r\n".b)
+    end
+  end
+
   it "rejects a URL without a scheme it can use" do
     expect { described_class.new("localhost:3000/graphql") }
       .to raise_error(ArgumentError, "not an HTTP or HTTPS URL: localhost:3000/graphql")

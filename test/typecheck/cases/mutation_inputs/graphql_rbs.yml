@@ -9,4 +9,5 @@ output:
 sorbet_sigil: "true"
 scalars:
   DateTime: { coder: "GraphqlRbs::Scalars::ISO8601Time", type: "Time" }
+  Upload: { coder: "GraphqlRbs::Scalars::Passthrough", type: "GraphqlRbs::Upload" }
 testing: expected/testing.rb

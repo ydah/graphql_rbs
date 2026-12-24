@@ -145,6 +145,23 @@ faraday-retry does not retry a `POST` unless its `methods:` option includes `:po
 
 For any other transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
 
+#### File uploads
+
+`GraphqlRbs::HTTP` sends files to servers that implement the [GraphQL multipart request specification](https://github.com/jaydenseric/graphql-multipart-request-spec). Map the server's upload scalar to `GraphqlRbs::Upload`:
+
+```yaml
+scalars:
+  Upload: { coder: "GraphqlRbs::Scalars::Passthrough", type: "GraphqlRbs::Upload" }
+```
+
+```ruby
+File.open("cat.png", "rb") do |file|
+  GitHubClient::AddImage.execute(client, image: GraphqlRbs::Upload.new(file, content_type: "image/png"))
+end
+```
+
+Give `filename:` for an IO without a path, such as a `StringIO`. An upload is read once, so build a new one to send the file again. Some servers accept a multipart request only with a header of their own, such as Apollo Server's `Apollo-Require-Preflight`; set it in `headers`.
+
 #### Subscriptions
 
 A subscription gets a `subscribe` method that yields a `Result` per event. `GraphqlRbs::HTTP` receives them over Server-Sent Events, from any server that implements the "distinct connections mode" of the [graphql-sse protocol](https://github.com/enisdenjo/graphql-sse/blob/master/PROTOCOL.md), such as [graphql-transport](https://github.com/ydah/graphql-transport):
@@ -253,7 +270,8 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 
 ## Limitations
 
-- `@defer`, `@stream`, file uploads, and subscriptions over WebSocket are not supported.
+- `@defer`, `@stream`, and subscriptions over WebSocket are not supported.
+- `GraphqlRbs::Faraday` does not send files; an operation with one raises an `ArgumentError`.
 - Every operation must have a name.
 - Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.

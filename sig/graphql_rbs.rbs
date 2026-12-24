@@ -64,6 +64,14 @@ module GraphqlRbs
 
   NULL: GraphqlRbs::Null
 
+  class Upload
+    attr_reader io: untyped
+    attr_reader filename: String
+    attr_reader content_type: String
+    def initialize: (untyped io, ?filename: String, ?content_type: String) -> void
+    def to_json: (*untyped) -> String
+  end
+
   class Client
     HEADERS: Hash[String, String]
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
@@ -110,6 +118,8 @@ module GraphqlRbs
 
     # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
     def build_request: (String document, String operation_name, Hash[String, untyped] variables) -> untyped
+    def write_body: (untyped request, Hash[String, untyped] payload) -> void
+    def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
     def event_stream?: (untyped response) -> bool
     def read_stream: (untyped response, String operation_name) { (Hash[String, untyped]) -> void } -> void
     def send_request: (untyped request) -> untyped

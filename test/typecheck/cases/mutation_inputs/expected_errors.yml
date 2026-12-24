@@ -16,3 +16,6 @@
 - line: 9
   steep: "(::Todo::CreateTask::CreateTask | nil)` does not have method `task`"
   sorbet: "Method `task` does not exist on `NilClass` component of `T.nilable(Todo::CreateTask::CreateTask)`"
+- line: 10
+  steep: "Cannot pass a value of type `::Array[::String]` as an argument of type `(::Array[::GraphqlRbs::Upload] | ::GraphqlRbs::Null | nil)`"
+  sorbet: "Expected `T.nilable(T.any(T::Array[GraphqlRbs::Upload], GraphqlRbs::Null))` but found `[String(\"a.txt\")]`"

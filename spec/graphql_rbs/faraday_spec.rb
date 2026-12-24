@@ -29,6 +29,13 @@ RSpec.describe GraphqlRbs::Faraday do
                                                "Accept" => "application/graphql-response+json, application/json")
   end
 
+  it "refuses to send a file" do
+    file = GraphqlRbs::Upload.new(StringIO.new("x"), filename: "a.txt")
+    expect { client(200, "").post("{ a }", "Q", { "files" => [file] }) }
+      .to raise_error(ArgumentError, /cannot send the file a.txt/)
+    expect(@requests).to be_empty
+  end
+
   it "works with a connection that encodes and parses JSON itself" do
     json = client(200, '{"data":{"a":1}}') do |builder|
       builder.request(:json)

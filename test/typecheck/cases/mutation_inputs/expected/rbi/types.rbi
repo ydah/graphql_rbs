@@ -38,6 +38,9 @@ module Todo
       sig { returns(T.nilable(T.any(T::Array[String], GraphqlRbs::Null))) }
       def tags; end
 
+      sig { returns(T.nilable(T.any(T::Array[GraphqlRbs::Upload], GraphqlRbs::Null))) }
+      def files; end
+
       sig { returns(T.nilable(T.any(Todo::Types::Priority, GraphqlRbs::Null))) }
       def priority; end
 
@@ -47,8 +50,8 @@ module Todo
       sig { returns(T.nilable(T.any(T::Array[Todo::Types::TaskInput], GraphqlRbs::Null))) }
       def subtasks; end
 
-      sig { params(title: String, note: T.nilable(T.any(String, GraphqlRbs::Null)), due: T.nilable(T.any(Time, GraphqlRbs::Null)), tags: T.nilable(T.any(T::Array[String], GraphqlRbs::Null)), priority: T.nilable(T.any(Todo::Types::Priority, GraphqlRbs::Null)), meta: T.nilable(T.any(Todo::Types::MetaInput, GraphqlRbs::Null)), subtasks: T.nilable(T.any(T::Array[Todo::Types::TaskInput], GraphqlRbs::Null))).void }
-      def initialize(title:, note: nil, due: nil, tags: nil, priority: nil, meta: nil, subtasks: nil); end
+      sig { params(title: String, note: T.nilable(T.any(String, GraphqlRbs::Null)), due: T.nilable(T.any(Time, GraphqlRbs::Null)), tags: T.nilable(T.any(T::Array[String], GraphqlRbs::Null)), files: T.nilable(T.any(T::Array[GraphqlRbs::Upload], GraphqlRbs::Null)), priority: T.nilable(T.any(Todo::Types::Priority, GraphqlRbs::Null)), meta: T.nilable(T.any(Todo::Types::MetaInput, GraphqlRbs::Null)), subtasks: T.nilable(T.any(T::Array[Todo::Types::TaskInput], GraphqlRbs::Null))).void }
+      def initialize(title:, note: nil, due: nil, tags: nil, files: nil, priority: nil, meta: nil, subtasks: nil); end
 
       sig { returns(T::Hash[String, T.untyped]) }
       def to_graphql; end

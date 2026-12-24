@@ -120,7 +120,8 @@ module GraphqlRbs
     #: -> Net::HTTP
     def connect
       options = { use_ssl: @uri.scheme == "https", open_timeout: @timeout, read_timeout: @timeout,
-                  write_timeout: @timeout, keep_alive_timeout: @keep_alive || 0 }
+                  write_timeout: @timeout, keep_alive_timeout: @keep_alive || 0,
+                  ignore_eof: false } # raises for a body that was cut off
       Net::HTTP.start(@uri.hostname.to_s, @uri.port, **options)
     end
   end

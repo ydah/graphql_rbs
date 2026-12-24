@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- A response of `GraphqlRbs::HTTP` that was cut off within its body raises `EOFError`. It raised an `HTTPError` with status 200
 - `graphql-rbs schema fetch` keeps deprecated arguments and input fields. An operation that uses one was refused as invalid
 - `graphql-rbs schema fetch` prints one line, not a backtrace, when the server cannot be reached or refuses the request
 - `schema` in the config may be an absolute path

@@ -95,6 +95,21 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "raises a network error when the connection ends within the body" do
+    server = TCPServer.new("127.0.0.1", 0)
+    thread = Thread.new do
+      socket = server.accept
+      socket.gets("{ a }")
+      socket.write("HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n{\"data\":")
+      socket.close
+    end
+    client = described_class.new("http://127.0.0.1:#{server.addr[1]}/")
+    expect { client.post("{ a }", "Q", {}) }.to raise_error(EOFError)
+  ensure
+    thread.join
+    server.close
+  end
+
   it "raises HTTPError when the body is not a GraphQL response" do
     serve(["502 Bad Gateway", "<html>oops</html>"]) do |url, _|
       expect { described_class.new(url).post("{ a }", "Q", {}) }

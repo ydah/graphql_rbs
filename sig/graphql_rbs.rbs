@@ -80,12 +80,18 @@ module GraphqlRbs
     private
 
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+    def form: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
+    def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
     def parse: (Integer status, String body) -> Hash[String, untyped]
   end
 
   class Faraday < Client
     @connection: untyped
     def initialize: (untyped connection) -> void
+
+    private
+
+    def post_form: (Hash[String, String | Upload] form) -> untyped
   end
 
   class EventStream
@@ -119,7 +125,6 @@ module GraphqlRbs
     # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
     def build_request: (String document, String operation_name, Hash[String, untyped] variables) -> untyped
     def write_body: (untyped request, Hash[String, untyped] payload) -> void
-    def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
     def event_stream?: (untyped response) -> bool
     def read_stream: (untyped response, String operation_name) { (Hash[String, untyped]) -> void } -> void
     def send_request: (untyped request) -> untyped

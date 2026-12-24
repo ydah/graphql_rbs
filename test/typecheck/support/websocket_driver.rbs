@@ -1,5 +1,0 @@
-module WebSocket
-  module Driver
-    def self.client: (untyped socket, ?untyped options) -> untyped
-  end
-end

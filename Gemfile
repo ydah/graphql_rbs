@@ -7,6 +7,7 @@ gemspec name: "graphql_rbs-codegen"
 
 gem "bigdecimal"
 gem "faraday"
+gem "faraday-multipart"
 gem "irb"
 gem "rake", ">= 13.0"
 gem "rspec"

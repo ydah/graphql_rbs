@@ -32,6 +32,31 @@ module GraphqlRbs
       { "query" => document, "operationName" => operation_name, "variables" => variables }
     end
 
+    # The fields of the GraphQL multipart request specification, in order, or nil when there is no file to send.
+    #: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
+    def form(payload)
+      paths = {} #: Hash[Upload, Array[String]]
+      operations = take_uploads(payload, [], paths.compare_by_identity)
+      return if paths.empty?
+
+      map = paths.values.each_with_index.to_h { |places, i| [i.to_s, places] }
+      files = paths.keys.each_with_index.to_h { |upload, i| [i.to_s, upload] }
+      { "operations" => JSON.generate(operations), "map" => JSON.generate(map), **files }
+    end
+
+    # Returns value with null in place of every Upload, and notes in paths where each one was.
+    #: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
+    def take_uploads(value, path, paths)
+      case value
+      when Upload
+        (paths[value] ||= []) << path.join(".")
+        nil
+      when Hash then value.to_h { |key, v| [key, take_uploads(v, [*path, key], paths)] }
+      when Array then value.each_with_index.map { |v, i| take_uploads(v, [*path, i], paths) }
+      else value
+      end
+    end
+
     # A GraphQL-over-HTTP server may answer 4xx with a well-formed GraphQL body; that body is the result.
     #: (Integer status, String body) -> Hash[String, untyped]
     def parse(status, body)

@@ -147,7 +147,7 @@ For any other transport, subclass `GraphqlRbs::Client` and implement `post(docum
 
 #### File uploads
 
-`GraphqlRbs::HTTP` sends files to servers that implement the [GraphQL multipart request specification](https://github.com/jaydenseric/graphql-multipart-request-spec). Map the server's upload scalar to `GraphqlRbs::Upload`:
+`GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` send files to servers that implement the [GraphQL multipart request specification](https://github.com/jaydenseric/graphql-multipart-request-spec). Map the server's upload scalar to `GraphqlRbs::Upload`:
 
 ```yaml
 scalars:
@@ -160,7 +160,7 @@ File.open("cat.png", "rb") do |file|
 end
 ```
 
-Give `filename:` for an IO without a path, such as a `StringIO`. An upload is read once, so build a new one to send the file again. Some servers accept a multipart request only with a header of their own, such as Apollo Server's `Apollo-Require-Preflight`; set it in `headers`.
+Give `filename:` for an IO without a path, such as a `StringIO`. An upload is read once, so build a new one to send the file again. Some servers accept a multipart request only with a header of their own, such as Apollo Server's `Apollo-Require-Preflight`; set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
 
 #### Subscriptions
 
@@ -279,7 +279,6 @@ The runtime gem ships its signatures in `sig/`. `sig/manifest.yaml` lists the st
 ## Limitations
 
 - `@defer` and `@stream` are not supported.
-- `GraphqlRbs::Faraday` does not send files; an operation with one raises an `ArgumentError`.
 - Every operation must have a name.
 - Generated files are loaded through `index.rb`. Zeitwerk naming is not supported.
 - A fragment module declares only the fields that apply to every type the fragment can match. Fields under a narrower type condition, or under `@include`/`@skip`, still appear on the generated classes.

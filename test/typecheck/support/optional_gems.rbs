@@ -1,0 +1,16 @@
+module WebSocket
+  module Driver
+    def self.client: (untyped socket, ?untyped options) -> untyped
+  end
+end
+
+module Faraday
+  module Multipart
+    class Middleware
+    end
+
+    class FilePart
+      def initialize: (untyped io, String content_type, String filename) -> void
+    end
+  end
+end

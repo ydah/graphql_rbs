@@ -59,32 +59,17 @@ module GraphqlRbs
       request
     end
 
-    # JSON, or the form of the GraphQL multipart request specification when there are files to send.
     #: (Net::HTTPRequest request, Hash[String, untyped] payload) -> void
     def write_body(request, payload)
-      paths = {} #: Hash[Upload, Array[String]]
-      operations = take_uploads(payload, [], paths.compare_by_identity)
-      return request.body = JSON.generate(payload) if paths.empty?
+      form = form(payload)
+      return request.body = JSON.generate(payload) unless form
 
-      map = paths.values.each_with_index.to_h { |places, i| [i.to_s, places] }
-      files = paths.keys.each_with_index.map do |upload, i|
-        [i.to_s, upload.io, { filename: upload.filename, content_type: upload.content_type }]
-      end
-      form = [["operations", JSON.generate(operations)], ["map", JSON.generate(map)], *files]
-      request.set_form(form, "multipart/form-data")
-    end
+      parts = form.map do |name, value|
+        next [name, value] unless value.is_a?(Upload)
 
-    # Returns value with null in place of every Upload, and notes in paths where each one was.
-    #: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
-    def take_uploads(value, path, paths)
-      case value
-      when Upload
-        (paths[value] ||= []) << path.join(".")
-        nil
-      when Hash then value.to_h { |key, v| [key, take_uploads(v, [*path, key], paths)] }
-      when Array then value.each_with_index.map { |v, i| take_uploads(v, [*path, i], paths) }
-      else value
+        [name, value.io, { filename: value.filename, content_type: value.content_type }]
       end
+      request.set_form(parts, "multipart/form-data")
     end
 
     #: (Net::HTTPResponse response) -> bool

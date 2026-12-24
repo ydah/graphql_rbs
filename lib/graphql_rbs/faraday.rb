@@ -13,10 +13,31 @@ module GraphqlRbs
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
-      response = @connection.post(nil, JSON.generate(payload(document, operation_name, variables)), HEADERS)
+      payload = payload(document, operation_name, variables)
+      form = form(payload)
+      response = form ? post_form(form) : @connection.post(nil, JSON.generate(payload), HEADERS)
       # The connection's own middleware may have parsed the body.
       body = response.body
       parse(response.status, body.is_a?(String) ? body : JSON.generate(body))
+    end
+
+    private
+
+    #: (Hash[String, String | Upload] form) -> untyped
+    def post_form(form)
+      unless defined?(::Faraday::Multipart) &&
+             @connection.builder.handlers.include?(::Faraday::Multipart::Middleware)
+        raise ArgumentError, "to send files, add the faraday-multipart gem and `request :multipart` to the connection"
+      end
+
+      body = form.transform_values do |value|
+        next value unless value.is_a?(Upload)
+
+        # The gem writes the name into a header as it is.
+        filename = value.filename.gsub(/["\r\n]/, '"' => "%22", "\r" => "%0D", "\n" => "%0A")
+        ::Faraday::Multipart::FilePart.new(value.io, value.content_type, filename)
+      end
+      @connection.post(nil, body, HEADERS.merge("Content-Type" => "multipart/form-data"))
     end
   end
 end

@@ -7,7 +7,7 @@
 - `output.rbi` in the config writes RBI files, so that Sorbet needs no experimental options
 - Subscriptions: a generated `subscribe` yields every event, which `GraphqlRbs::HTTP` receives over Server-Sent Events
 - `GraphqlRbs::WebSocket` receives subscriptions over the graphql-transport-ws protocol
-- `GraphqlRbs::Upload` sends a file with `GraphqlRbs::HTTP`, as the GraphQL multipart request specification says
+- `GraphqlRbs::Upload` sends a file with `GraphqlRbs::HTTP` or `GraphqlRbs::Faraday`, as the GraphQL multipart request specification says
 - `GraphqlRbs::Testing::StubClient` answers operations with registered responses in tests
 - `testing` in the config writes a file from which `GraphqlRbs::Testing.data` builds response data, given only the fields a test is about
 - Rake tasks `graphql_rbs:generate`, `graphql_rbs:check` and `graphql_rbs:schema:fetch`, added to Rails apps by a Railtie

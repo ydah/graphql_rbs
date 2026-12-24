@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "faraday"
+require "faraday/multipart"
 require "json"
 
 RSpec.describe GraphqlRbs::Faraday do
@@ -29,10 +30,28 @@ RSpec.describe GraphqlRbs::Faraday do
                                                "Accept" => "application/graphql-response+json, application/json")
   end
 
-  it "refuses to send a file" do
+  it "sends files through faraday-multipart, next to a connection's own JSON middleware" do
+    uploads = client(200, '{"data":{"a":1}}') do |builder|
+      builder.request(:multipart)
+      builder.request(:json)
+    end
+    file = GraphqlRbs::Upload.new(StringIO.new("x"), filename: "é\"\r\nX: 1.txt", content_type: "text/plain")
+    expect(uploads.post("{ a }", "Q", { "files" => [file, nil] })).to eq({ "data" => { "a" => 1 } })
+
+    request = @requests.first
+    boundary = request.request_headers["Content-Type"][%r{\Amultipart/form-data; boundary=(.+)\z}, 1]
+    parts = request.body.read.split("--#{boundary}")[1..-2].map { |part| part.split("\r\n\r\n", 2) }
+    expect(parts.map { |head, _| head[/ name="(\w+)"/, 1] }).to eq(%w[operations map 0])
+    expect(JSON.parse(parts[0].last)["variables"]).to eq({ "files" => [nil, nil] })
+    expect(JSON.parse(parts[1].last)).to eq({ "0" => ["variables.files.0"] })
+    expect(parts[2].first).to include('filename="é%22%0D%0AX: 1.txt"'.b, "Content-Type: text/plain")
+    expect(parts[2].last).to eq("x\r\n")
+  end
+
+  it "refuses to send a file without that middleware" do
     file = GraphqlRbs::Upload.new(StringIO.new("x"), filename: "a.txt")
     expect { client(200, "").post("{ a }", "Q", { "files" => [file] }) }
-      .to raise_error(ArgumentError, /cannot send the file a.txt/)
+      .to raise_error(ArgumentError, /add the faraday-multipart gem and `request :multipart`/)
     expect(@requests).to be_empty
   end
 

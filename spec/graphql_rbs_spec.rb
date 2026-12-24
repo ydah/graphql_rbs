@@ -135,6 +135,26 @@ RSpec.describe GraphqlRbs do
       expect(GraphqlRbs::Scalars::Passthrough.decode({ "a" => 1 })).to eq({ "a" => 1 })
     end
 
+    it "decodes times as Time.iso8601 does" do
+      random = Random.new(1)
+      describe = ->(time) { [time.to_r, time.utc?, time.utc_offset, time.zone, time.iso8601(9)] }
+      attempt = lambda do |&block|
+        describe.call(block.call)
+      rescue ArgumentError
+        :invalid
+      end
+      texts = Array.new(5000) do
+        month, day, hour, min, sec = [14, 33, 26, 61, 62].map { |max| random.rand(max).to_s.rjust(2, "0") }
+        fraction = ["", ".5", ".123456", ".123456789", ".1234567891", "."].sample(random: random)
+        zone = ["Z", "Z", "Z", "+09:00", "-00:00", ""].sample(random: random)
+        "#{1950 + random.rand(150)}-#{month}-#{day}T#{hour}:#{min}:#{sec}#{fraction}#{zone}"
+      end
+      texts.push("", "2026", "2026-01-02", "2026-01-02 03:04:05Z", "2026-01-02T03:04:05Z\n").each do |text|
+        actual = attempt.call { GraphqlRbs::Scalars::ISO8601Time.decode(text) }
+        expect(actual).to eq(attempt.call { Time.iso8601(text) }), text
+      end
+    end
+
     it "loads each coder's library on first use only" do
       script = 'require "graphql_rbs"; a = defined?(::BigDecimal); ' \
                'GraphqlRbs::Scalars::ISO8601Time.decode("2026-01-02T03:04:05Z"); ' \

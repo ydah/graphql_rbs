@@ -88,9 +88,20 @@ module GraphqlRbs
       rescue JSON::ParserError
         nil
       end
-      return json if json.is_a?(Hash) && (json.key?("data") || json.key?("errors"))
+      return json if graphql?(json)
 
       raise HTTPError.new(status, body, headers)
+    end
+
+    # Gateways and REST APIs also answer with data or errors, but in other shapes, such as {"errors":"Not signed in"}.
+    #: (untyped json) -> bool
+    def graphql?(json)
+      return false unless json.is_a?(Hash) && (json.key?("data") || json.key?("errors"))
+
+      errors = json["errors"] || []
+      return false unless (json["data"] || {}).is_a?(Hash) && errors.is_a?(Array)
+
+      errors.all? { |error| error.is_a?(Hash) && error.key?("message") }
     end
   end
 end

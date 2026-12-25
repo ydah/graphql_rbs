@@ -35,6 +35,8 @@
 
 ### Fixed
 
+- `graphql-rbs` names what is wrong with a schema: the line of a directive that is not defined, such as `@key`, or of a field without a type, and a JSON file that holds errors instead of a schema. It printed a backtrace
+- `graphql-rbs` warns about a scalar in the config that the schema does not have, such as a misspelled one, and refuses `-H` without a value. It ignored both
 - A response such as `{"errors":"Invalid API key"}` or `{"data":[]}`, which is not a GraphQL response, raises `GraphqlRbs::HTTPError` with its status and body. It raised a `NoMethodError`, a `KeyError` or a `TypeError`
 - `GraphqlRbs::WebSocket` raises `StreamInterrupted` for a message that is not one of the protocol. It raised a `NoMethodError`, a `TypeError` or a `JSON::ParserError`, and an `error` message without errors looked like the end of the subscription
 - The message and the body of `GraphqlRbs::HTTPError` are in UTF-8. They were in binary, so that a log message with an error page in Japanese raised `Encoding::CompatibilityError`

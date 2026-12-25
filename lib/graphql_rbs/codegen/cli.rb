@@ -43,7 +43,9 @@ module GraphqlRbs
           o.on("-o", "--output PATH") { |v| options[:output] = v }
           o.on("-H", "--header HEADER") do |v|
             name, value = v.split(":", 2)
-            options[:headers] = options[:headers].merge(name.strip => value.to_s.strip)
+            raise OptionParser::InvalidArgument, "expected \"Name: value\"" unless value
+
+            options[:headers] = options[:headers].merge(name.strip => value.strip)
           end
         end
       end

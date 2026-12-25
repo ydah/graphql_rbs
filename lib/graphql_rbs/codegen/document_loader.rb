@@ -15,7 +15,7 @@ module GraphqlRbs
           text = File.read(File.join(root, path), encoding: "UTF-8")
           Source.new(path:, document: GraphQL.parse(text, filename: path))
         rescue GraphQL::ParseError => e
-          raise Error, "#{path}:#{e.line}:#{e.col}: #{e.message}"
+          raise Error, "#{[path, e.line, e.col].compact.join(":")}: #{e.message}"
         end
       end
     end

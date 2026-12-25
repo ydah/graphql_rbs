@@ -377,6 +377,18 @@ RSpec.describe GraphqlRbs::Codegen do
       expect([result.user.money, result.thing.id]).to eq([1, "9"])
     end
 
+    it "gives data! only when the response has data and no errors" do
+      stub = GraphqlRbs::Testing::StubClient.new
+      stub.stub(operation, data: data, errors: [{ message: "slow", path: ["users"] }, { message: "late" }])
+      result = operation.execute(stub)
+      expect(result.data.users).to eq([])
+      expect { result.data! }.to raise_error(GraphqlRbs::ResponseError, "slow, late") { |error|
+        expect(error.errors.map(&:path)).to eq([["users"], nil])
+      }
+      stub.stub(operation, extensions: { cost: 1 })
+      expect { operation.execute(stub).data! }.to raise_error(GraphqlRbs::ResponseError, "response has no data")
+    end
+
     it "gives an aliased __typename the type that the overrides choose" do
       kind = "query K { node(id: 1) { id kind: __typename ... on User { name } } thing { id kind: __typename } }"
       @document = kind

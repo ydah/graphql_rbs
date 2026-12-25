@@ -4,7 +4,7 @@ require "socket"
 
 RSpec.describe "GraphqlRbs::HTTP#stream" do
   # Answers one request with the head and then each chunk, and waits for the client to close when hold is true.
-  def serve(head, *chunks, hold: false)
+  def serve(head, *chunks, hold: false, timeout: 5)
     server = TCPServer.new("127.0.0.1", 0)
     requests = []
     thread = Thread.new do
@@ -19,7 +19,7 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
     ensure
       socket&.close
     end
-    yield GraphqlRbs::HTTP.new("http://127.0.0.1:#{server.addr[1]}/graphql", timeout: 5), requests
+    yield GraphqlRbs::HTTP.new("http://127.0.0.1:#{server.addr[1]}/graphql", timeout: timeout), requests
     thread.join(5)
   ensure
     server&.close
@@ -37,7 +37,7 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
     serve(sse, *body.b.each_char) do |client, requests|
       events = stream(client)
       expect(events).to eq([{ "data" => { "a" => "é" } }, { "data" => { "a" => "b" } }])
-      expect(requests.first).to match(%r{^accept: text/event-stream\r$}i)
+      expect(requests.first).to match(%r{^accept: text/event-stream\r$}i).and match(/^accept-encoding: identity\r$/i)
     end
   end
 
@@ -68,11 +68,10 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
         expect(error.cause).to be_a(EOFError)
       }
     end
-    serve(sse, event, hold: true) do |client, _|
-      client.instance_variable_set(:@timeout, 0.1)
+    serve(sse, event, hold: true, timeout: 0.1) do |client, _|
       expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /ReadTimeout/)
     end
-    serve(sse, event) do |client, _|
+    serve(sse, "#{event}event: complete\n\n") do |client, _|
       expect { client.stream("subscription S { a }", "S", {}) { raise EOFError, "mine" } }
         .to raise_error(EOFError, "mine")
     end
@@ -80,6 +79,9 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
 
   it "yields a GraphQL error the server answers with, and raises for any other body" do
     serve("400 Bad Request\r\nContent-Type: application/json", '{"errors":[{"message":"no"}]}') do |client, _|
+      expect(stream(client)).to eq([{ "errors" => [{ "message" => "no" }] }])
+    end
+    serve("200 OK\r\nContent-Type: application/json", '{"errors":[{"message":"no"}]}') do |client, _|
       expect(stream(client)).to eq([{ "errors" => [{ "message" => "no" }] }])
     end
     serve("502 Bad Gateway\r\nContent-Type: text/html", "<html>") do |client, _|
@@ -90,9 +92,11 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
   end
 
   it "closes the connection when the caller breaks out" do
-    serve(sse, "event: next\ndata: {\"data\":{\"a\":1}}\n\n", hold: true) do |client, _|
+    serve(sse, "event: next\ndata: {\"data\":{\"a\":1}}\n\n", hold: true) do |client, requests|
       seen = client.stream("subscription S { a }", "S", {}) { |response| break response }
       expect(seen).to eq({ "data" => { "a" => 1 } })
+      100.times { requests.size < 2 && sleep(0.01) }
+      expect(requests.last).to eq("") # what the server read until the end of the connection
     end
   end
 end

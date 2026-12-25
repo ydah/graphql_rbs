@@ -9,3 +9,6 @@
 
 # rspec failure tracking
 .rspec_status
+
+# The Gemfile.lock of the project is enough
+/gemfiles/*.lock

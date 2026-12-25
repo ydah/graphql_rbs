@@ -35,6 +35,7 @@
 - `schema` in the config may be an absolute path
 - A variable whose scalar is an array in Ruby, such as a range sent as `"1..2"`, is encoded as a whole. The coder used to receive each element
 - An enum whose values differ only in case, such as `created_asc` and `CREATED_ASC` in GitLab's schema, no longer stops the generator. The value that is not spelled like its constant gets a trailing underscore
+- `graphql_rbs-codegen` needs graphql 2.5.3. With an older one it accepted operations whose selections cannot merge
 - Types or fragments whose names differ only in the case of the first letter are an error. They were generated as one class
 - `OPERATION_NAME` is the name written in the document. An operation such as `query getUser` was sent as `GetUser`, which servers reject
 - Fields are nullable when a selection under `@include` or `@skip` is merged with one that is always present. Decoding such a response raised `DecodeError`. A fragment whose object can appear without the fragment's fields is now an error

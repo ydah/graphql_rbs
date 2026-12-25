@@ -47,7 +47,8 @@ module GraphqlRbs
         Builder.new(schema, document, config, naming).program(transformed)
       end
 
-      # A module must be defined before another includes it, also when the include is in a nested module.
+      # A module must be defined before another includes it, also when the include is in a nested module. A fragment
+      # that includes a module nested in another fragment's includes the other fragment too.
       def self.dependency_order(fragments)
         includes = ->(node) { node.includes + node.children.flat_map(&includes) }
         ordered = []
@@ -55,11 +56,7 @@ module GraphqlRbs
           next if ordered.include?(fragment)
 
           needed = includes.call(fragment)
-          fragments.each do |other|
-            next if other.equal?(fragment)
-
-            visit.call(other) if needed.any? { |c| c == other.const || c.start_with?("#{other.const}::") }
-          end
+          fragments.each { |other| visit.call(other) if needed.include?(other.const) }
           ordered << fragment
         end
         fragments.each(&visit)

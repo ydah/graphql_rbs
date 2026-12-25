@@ -21,7 +21,7 @@ module GraphqlRbs
     #: (Hash[String, untyped] payload) -> Hash[String, untyped]
     def send_payload(payload)
       form = form(payload)
-      response = form ? post_form(form) : @connection.post(nil, JSON.generate(payload), HEADERS)
+      response = form ? post_form(form) : request(JSON.generate(payload), HEADERS)
       # The connection's own middleware may have parsed the body.
       body = response.body
       headers = response.headers.to_h { |name, value| [name.downcase, value.to_s] }
@@ -42,7 +42,15 @@ module GraphqlRbs
         filename = value.filename.gsub(/["\r\n]/, '"' => "%22", "\r" => "%0D", "\n" => "%0A")
         ::Faraday::Multipart::FilePart.new(value.io, value.content_type, filename)
       end
-      @connection.post(nil, body, HEADERS.merge(UPLOAD_HEADERS, "Content-Type" => "multipart/form-data"))
+      request(body, HEADERS.merge(UPLOAD_HEADERS, "Content-Type" => "multipart/form-data"))
+    end
+
+    # The connection's middleware, such as faraday-retry, has seen Faraday's own error before.
+    #: (untyped body, Hash[String, String] headers) -> untyped
+    def request(body, headers)
+      @connection.post(nil, body, headers)
+    rescue ::Faraday::ConnectionFailed, ::Faraday::TimeoutError, ::Faraday::SSLError => e
+      raise ConnectionError, e.message
     end
   end
 end

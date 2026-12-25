@@ -332,6 +332,7 @@ output:
   ruby: lib/generated/github_client
   rbs: sig/generated/github_client
   rbi: sorbet/rbi/github_client # 省略できる。Sorbet 用の RBI を書き出す
+autoload: false            # true なら index.rb が autoload を使う
 sorbet_sigil: "true"       # 省略すると true。output.rbi があれば ignore
 enum_unknown: value        # value（未知の値のインスタンス）か raise
 scalars:
@@ -340,7 +341,7 @@ persisted_documents: config/persisted.json # 省略できる。文書の SHA-256
 testing: spec/support/github_client.rb     # 省略できる。Testing.data が使う形を書き出す（§12）
 ```
 
-生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Rails では、`index.rb` だけを除外すれば Zeitwerk でも読み込める（§11）。
+生成ツールは、出力先の直下に `index.rb` も作る。ランタイムと、生成したすべてのファイルを依存の順に `require` するファイルである。Rails では、`index.rb` だけを除外すれば Zeitwerk でも読み込める（§11）。`autoload: true` を設定すると、`require` の代わりに `autoload` を並べ、操作を最初に使ったときに読む。読み込みの費用は操作 1 つあたり約 0.36 ms と 86 KB で、大半はクラス（平均 13 個）の命令列が占める。既定は `require` のままにする。生成物の読み込みの失敗が起動時にわかり、fork するサーバーのプロセスがメモリを共有できるためである。
 
 `persisted_documents` の対応表は、`DOCUMENT` 定数の SHA-256 をキー、本文を値にした JSON である。ハッシュは実行時に `DOCUMENT` から計算できるので、生成コードには定数を足さない。送り方はサーバーごとに違う（`documentId`、`extensions.persistedQuery` など）ため、`GraphqlRbs::HTTP` か `GraphqlRbs::Faraday` の `payload` を上書きして合わせてもらう。設定を外したとき、書き出し済みの対応表は削除しない（生成物の印を JSON に入れられないため）。
 

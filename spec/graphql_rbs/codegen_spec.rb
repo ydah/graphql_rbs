@@ -94,6 +94,22 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(cli("check", "-c", config)).to eq([0, "", warnings])
   end
 
+  it "writes an index.rb that loads an operation when it is first used, if the config asks for it" do
+    operations = <<~GRAPHQL
+      query getUser($id: ID!) { user(id: $id) { ...UserBits } }
+      query OAuth2Users($id: ID!) { node(id: $id) { ... on User { ...UserBits } } }
+      fragment UserBits on User { id name }
+    GRAPHQL
+    config = project(@dir, { "user.graphql" => operations }, schema, "namespace" => "Lazy::Api", "autoload" => true)
+    cli("generate", "-c", config)
+    require File.join(@dir, "gen/index")
+    waiting = -> { Lazy::Api.constants.select { |name| Lazy::Api.autoload?(name) } }
+    expect(waiting.call).to contain_exactly(:Fragments, :GetUser, :OAuth2Users)
+    user = Lazy::Api::GetUser::Data.from_h({ "user" => { "id" => "1", "name" => "a" } }).user
+    expect(user).to be_a(Lazy::Api::Fragments::UserBits)
+    expect(waiting.call).to eq([:OAuth2Users])
+  end
+
   it "writes files that Zeitwerk loads and reloads, without index.rb" do
     operations = <<~GRAPHQL
       query getUser($id: ID!) { user(id: $id) { ...UserBits } }
@@ -376,6 +392,7 @@ RSpec.describe GraphqlRbs::Codegen do
         { "namespace" => "api" } => "namespace must be a constant path",
         { "namespace" => 1 } => "namespace must be a constant path",
         { "enum_unknown" => "ignore" } => "enum_unknown must be value or raise",
+        { "autoload" => "lazy" } => "autoload must be false or true",
         { "sorbet_sigil" => "strickt" } => "sorbet_sigil must be ignore or false or true or strict or strong"
       }.each do |change, message|
         expect(error_for({ "user.graphql" => query }, schema, change)).to eq("#{@dir}/graphql_rbs.yml: #{message}")

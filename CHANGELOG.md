@@ -5,6 +5,7 @@
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
 - `GraphqlRbs::Faraday` sends operations through a Faraday connection
 - `output.rbi` in the config writes RBI files, so that Sorbet needs no experimental options
+- `autoload: true` in the config makes `index.rb` load an operation when it is first used, instead of all of them at once
 - Subscriptions: a generated `subscribe` yields every event, which `GraphqlRbs::HTTP` receives over Server-Sent Events
 - `GraphqlRbs::WebSocket` receives subscriptions over the graphql-transport-ws protocol
 - `GraphqlRbs::Upload` sends a file with `GraphqlRbs::HTTP` or `GraphqlRbs::Faraday`, as the GraphQL multipart request specification says

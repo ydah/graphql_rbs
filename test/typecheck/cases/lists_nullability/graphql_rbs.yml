@@ -6,6 +6,7 @@ output:
   ruby: expected/ruby
   rbs: expected/rbs
   rbi: expected/rbi
+autoload: true
 sorbet_sigil: "true"
 enum_unknown: raise
 scalars:

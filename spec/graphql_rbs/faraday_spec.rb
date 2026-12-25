@@ -39,6 +39,7 @@ RSpec.describe GraphqlRbs::Faraday do
     expect(uploads.post("{ a }", "Q", { "files" => [file, nil] })).to eq({ "data" => { "a" => 1 } })
 
     request = @requests.first
+    expect(request.request_headers).to include("GraphQL-Require-Preflight" => "true")
     boundary = request.request_headers["Content-Type"][%r{\Amultipart/form-data; boundary=(.+)\z}, 1]
     parts = request.body.read.split("--#{boundary}")[1..-2].map { |part| part.split("\r\n\r\n", 2) }
     expect(parts.map { |head, _| head[/ name="(\w+)"/, 1] }).to eq(%w[operations map 0])

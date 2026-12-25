@@ -10,6 +10,10 @@ module GraphqlRbs
     HEADERS = {
       "Content-Type" => "application/json", "Accept" => "application/graphql-response+json, application/json"
     }.freeze #: Hash[String, String]
+    # Servers refuse a multipart request without one of these, because a form on any web site can send one.
+    UPLOAD_HEADERS = {
+      "GraphQL-Require-Preflight" => "true", "Apollo-Require-Preflight" => "true"
+    }.freeze #: Hash[String, String]
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)

@@ -145,6 +145,7 @@ module GraphqlRbs
 
   class Client
     HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
+    UPLOAD_HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
 
     sig do
       params(document: String, operation_name: String, variables: T::Hash[String, T.untyped])

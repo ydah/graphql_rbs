@@ -198,7 +198,7 @@ File.open("cat.png", "rb") do |file|
 end
 ```
 
-Give `filename:` for an IO without a path, such as a `StringIO`. An upload is read once, so build a new one to send the file again. Some servers accept a multipart request only with a header of their own, such as Apollo Server's `Apollo-Require-Preflight`; set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
+Give `filename:` for an IO without a path, such as a `StringIO`. An upload is read once, so build a new one to send the file again. The request has the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`, which graphql-transport and Apollo Server ask for. If your server asks for another one, set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
 
 #### Subscriptions
 

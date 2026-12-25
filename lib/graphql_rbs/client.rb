@@ -30,6 +30,25 @@ module GraphqlRbs
 
     private
 
+    # For stream: raises StreamInterrupted when the connection fails while its block runs. The block gets a proc to call
+    # with every response. An error that the caller's own block raises there stays as it is, although Net::HTTP takes an
+    # EOFError for the end of the response.
+    #: (String operation_name, ^(Hash[String, untyped]) -> void) { (^(Hash[String, untyped]) -> void) -> void } -> void
+    def interruptible(operation_name, receiver, &)
+      failure = nil #: StandardError?
+      yield(lambda do |response|
+        receiver.call(response)
+      rescue StandardError => e
+        failure = e
+        raise
+      end)
+    rescue IOError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, StreamInterrupted => e
+      raise failure if failure
+      raise if e.is_a?(StreamInterrupted)
+
+      raise StreamInterrupted, "the connection of #{operation_name} was lost: #{e.message}"
+    end
+
     # The request body. Override it for a server that takes another shape, such as persisted documents.
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def payload(document, operation_name, variables)

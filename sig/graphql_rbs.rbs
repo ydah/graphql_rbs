@@ -84,6 +84,7 @@ module GraphqlRbs
 
     private
 
+    def interruptible: (String operation_name, ^(Hash[String, untyped]) -> void receiver) { (^(Hash[String, untyped]) -> void) -> void } -> void
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def form: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
     def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped

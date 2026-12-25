@@ -61,6 +61,23 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
     end
   end
 
+  it "raises the same when the connection is cut or stays silent, but not for errors of the caller's block" do
+    event = "event: next\ndata: {\"data\":{}}\n\n"
+    serve("#{sse}\r\nContent-Length: 999", event) do |client, _|
+      expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /connection of S/) { |error|
+        expect(error.cause).to be_a(EOFError)
+      }
+    end
+    serve(sse, event, hold: true) do |client, _|
+      client.instance_variable_set(:@timeout, 0.1)
+      expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /ReadTimeout/)
+    end
+    serve(sse, event) do |client, _|
+      expect { client.stream("subscription S { a }", "S", {}) { raise EOFError, "mine" } }
+        .to raise_error(EOFError, "mine")
+    end
+  end
+
   it "yields a GraphQL error the server answers with, and raises for any other body" do
     serve("400 Bad Request\r\nContent-Type: application/json", '{"errors":[{"message":"no"}]}') do |client, _|
       expect(stream(client)).to eq([{ "errors" => [{ "message" => "no" }] }])

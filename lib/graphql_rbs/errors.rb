@@ -67,9 +67,11 @@ module GraphqlRbs
     #: (Integer status, String body, ?Hash[String, String] headers) -> void
     def initialize(status, body, headers = {})
       @status = status
-      @body = body
+      # Net::HTTP leaves every body in binary, which cannot be joined with other text, for example in a log.
+      text = body.encoding == Encoding::BINARY ? body.dup.force_encoding(Encoding::UTF_8) : body
+      @body = text.valid_encoding? ? text : body #: String
       @headers = headers
-      super("HTTP #{status}: #{body[0, 200]}")
+      super("HTTP #{status}: #{text[0, 200].to_s.scrub}")
     end
   end
 

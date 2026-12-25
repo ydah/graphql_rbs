@@ -127,6 +127,31 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "raises HTTPError for data and errors that are not those of GraphQL" do
+    ['{"errors":"Invalid API key"}', '{"errors":["Not signed in"]}', '{"errors":{"name":["is blank"]}}',
+     '{"errors":[{"code":1}]}', '{"data":[{"id":1}]}', '{"data":"x"}'].each do |body|
+      serve(["401 Unauthorized", body]) do |url, _|
+        expect { described_class.new(url).post("{ a }", "Q", {}) }
+          .to raise_error(GraphqlRbs::HTTPError) { |e| expect([e.status, e.body]).to eq([401, body]) }
+      end
+    end
+    serve(["200 OK", '{"data":null,"errors":null}']) do |url, _|
+      expect(described_class.new(url).post("{ a }", "Q", {})).to eq({ "data" => nil, "errors" => nil })
+    end
+  end
+
+  it "raises an error whose text can be joined with other text" do
+    ["<h1>メンテナンス中です</h1>", "メンテナンス中です".encode("Shift_JIS")].each do |body|
+      serve(["503 Service Unavailable", body]) do |url, _|
+        expect { described_class.new(url).post("{ a }", "Q", {}) }.to raise_error(GraphqlRbs::HTTPError) { |e|
+          expect("失敗: #{e.message}").to start_with("失敗: HTTP 503: ").and(be_valid_encoding)
+          expect(e.body.b).to eq(body.b)
+        }
+      end
+    end
+    expect(GraphqlRbs::HTTPError.new(503, "メンテナンス中です".b).body).to eq("メンテナンス中です")
+  end
+
   it "raises when the server stays silent for longer than the timeout" do
     server = TCPServer.new("127.0.0.1", 0)
     client = described_class.new("http://127.0.0.1:#{server.addr[1]}/", timeout: 0.1)
@@ -161,7 +186,7 @@ RSpec.describe GraphqlRbs::HTTP do
         break if name == "Drop"
 
         sleep 0.05 if name == "Slow"
-        body = JSON.generate({ "data" => [number, name] })
+        body = JSON.generate({ "data" => { "connection" => number, "name" => name } })
         socket.write("HTTP/1.1 200 OK\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}")
         break if (served += 1) == limit
       end
@@ -172,7 +197,7 @@ RSpec.describe GraphqlRbs::HTTP do
       @open -= [number]
     end
 
-    def connection(client, name = "Q") = client.post("{ a }", name, {}).fetch("data").first
+    def connection(client, name = "Q") = client.post("{ a }", name, {}).dig("data", "connection")
 
     it "opens a connection per request by default and reuses it when set" do
       serve_connections do |url|
@@ -212,8 +237,8 @@ RSpec.describe GraphqlRbs::HTTP do
         names = Array.new(4) do
           Thread.new { Array.new(5) { client.post("{ a }", "Slow", {}).fetch("data") } }
         end.flat_map(&:value)
-        expect(names.map(&:last).uniq).to eq(["Slow"])
-        expect(names.map(&:first).uniq.size).to eq(4)
+        expect(names.map { |data| data["name"] }.uniq).to eq(["Slow"])
+        expect(names.map { |data| data["connection"] }.uniq.size).to eq(4)
       end
     end
 

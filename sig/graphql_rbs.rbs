@@ -43,6 +43,7 @@ module GraphqlRbs
 
   class Object
     def to_h: () -> Hash[Symbol, untyped]
+    def to_json: (?untyped state) -> String
     def deconstruct_keys: (Array[Symbol]? keys) -> Hash[Symbol, untyped]
     def ==: (untyped other) -> bool
     def eql?: (untyped other) -> bool
@@ -55,6 +56,8 @@ module GraphqlRbs
     def unknown?: () -> bool
     def to_s: () -> String
     def to_graphql: () -> String
+    def to_json: (?untyped state) -> String
+    def as_json: (?untyped options) -> String
     def ==: (untyped other) -> bool
     def eql?: (untyped other) -> bool
     def hash: () -> Integer
@@ -184,18 +187,19 @@ module GraphqlRbs
     end
 
     class StubClient < Client
-      @responses: Hash[String, Array[Hash[String, untyped]]]
+      @responses: Hash[String, ^(Hash[String, untyped]) -> Array[Hash[String, untyped]]]
       @calls: Hash[String, Array[Hash[String, untyped]]]
       def initialize: () -> void
       def stub: (
         untyped operation, ?data: Hash[untyped, untyped]?, ?errors: Array[Hash[untyped, untyped]]?,
         ?extensions: Hash[untyped, untyped]?
-      ) -> void
+      ) ?{ (Hash[String, untyped]) -> Hash[untyped, untyped] } -> void
       def stub_events: (untyped operation, *Hash[untyped, untyped] events) -> void
       def calls: (untyped operation) -> Array[Hash[String, untyped]]
 
       private
 
+      def check: (untyped operation, Array[Hash[untyped, untyped]] events) -> Array[Hash[String, untyped]]
       def record: (String document, String operation_name, Hash[String, untyped] variables) -> Array[Hash[String, untyped]]
     end
   end
@@ -222,6 +226,16 @@ module GraphqlRbs
     end
   end
 
+  interface _PageInfo
+    def has_next_page: () -> bool
+    def end_cursor: () -> String?
+  end
+
+  interface _Connection
+    def page_info: () -> _PageInfo
+  end
+
+  def self.pages: [T < _Connection] () { (String?) -> T? } -> Enumerator[T]
   def self.variables: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.encode: (untyped value) -> untyped
   def self.map: (untyped value, ?Integer depth) { (untyped) -> untyped } -> untyped

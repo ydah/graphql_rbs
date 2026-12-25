@@ -24,6 +24,13 @@ module GraphqlRbs
     #: -> String
     def to_graphql = @value
 
+    #: (?untyped state) -> String
+    def to_json(state = nil) = @value.to_json(state)
+
+    # For ActiveSupport, which would write the instance variables.
+    #: (?untyped _options) -> String
+    def as_json(_options = nil) = @value
+
     #: -> String
     def inspect = "#<#{self.class.name} #{@value}#{" (unknown)" if @unknown}>"
 

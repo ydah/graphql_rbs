@@ -22,6 +22,28 @@ module GraphqlRbs
   # Passed as a variable or input field to send an explicit null; nil means "omit".
   NULL = Null.new.freeze #: GraphqlRbs::Null
 
+  # Every page of a connection. The block gets the cursor to load after, nil at first, and returns the connection,
+  # which needs pageInfo { hasNextPage endCursor }, or nil to stop.
+  #: [T] () { (String?) -> T? } -> Enumerator[T]
+  def self.pages(&load)
+    Enumerator.new do |pages|
+      after = nil #: String?
+      loop do
+        connection = load.call(after) #: untyped
+        break if connection.nil?
+
+        pages << connection
+        info = connection.page_info
+        break unless info.has_next_page
+
+        previous = after
+        after = info.end_cursor
+        # Going on would load the same pages forever.
+        raise ArgumentError, "the next page starts at the same cursor" if after.nil? || after == previous
+      end
+    end
+  end
+
   #: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.variables(variables)
     variables.compact.transform_values { |value| encode(value) }

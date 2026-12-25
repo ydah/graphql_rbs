@@ -91,29 +91,28 @@ module GraphqlRbs
       #: -> void
       def initialize
         super
-        @responses = {} #: Hash[String, Array[Hash[String, untyped]]]
+        @responses = {} #: Hash[String, ^(Hash[String, untyped]) -> Array[Hash[String, untyped]]]
         @calls = {} #: Hash[String, Array[Hash[String, untyped]]]
       end
 
       # Registers what the operation returns, replacing an earlier response. The hashes may use symbol keys. Data that
-      # the operation cannot decode raises a DecodeError here rather than in the code under test.
+      # the operation cannot decode raises a DecodeError here rather than in the code under test. A block answers
+      # every call instead: it gets the variables as they would be sent, and returns a hash of the same keywords.
       #: (
       #|   untyped operation, ?data: Hash[untyped, untyped]?, ?errors: Array[Hash[untyped, untyped]]?,
       #|   ?extensions: Hash[untyped, untyped]?
-      #| ) -> void
-      def stub(operation, data: nil, errors: nil, extensions: nil)
-        stub_events(operation, { data:, errors:, extensions: }.compact)
+      #| ) ?{ (Hash[String, untyped]) -> Hash[untyped, untyped] } -> void
+      def stub(operation, data: nil, errors: nil, extensions: nil, &answer)
+        return stub_events(operation, { data:, errors:, extensions: }.compact) unless answer
+
+        @responses[operation.const_get(:DOCUMENT)] = ->(variables) { check(operation, [answer.call(variables)]) }
       end
 
       # Registers what a subscription yields, in order: hashes with data, errors and extensions, checked like stub's.
       #: (untyped operation, *Hash[untyped, untyped] events) -> void
       def stub_events(operation, *events)
-        responses = JSON.parse(JSON.generate(events))
-        responses.each do |response|
-          operation.const_get(:Data).from_h(response["data"]) if response["data"]
-          GraphqlRbs::Error.list(response["errors"])
-        end
-        @responses[operation.const_get(:DOCUMENT)] = responses
+        responses = check(operation, events)
+        @responses[operation.const_get(:DOCUMENT)] = ->(_variables) { responses }
       end
 
       # The variables of every call of the operation, as they would be sent.
@@ -132,11 +131,19 @@ module GraphqlRbs
 
       private
 
+      #: (untyped operation, Array[Hash[untyped, untyped]] events) -> Array[Hash[String, untyped]]
+      def check(operation, events)
+        JSON.parse(JSON.generate(events)).each do |response|
+          operation.const_get(:Data).from_h(response["data"]) if response["data"]
+          GraphqlRbs::Error.list(response["errors"])
+        end
+      end
+
       #: (String document, String operation_name, Hash[String, untyped] variables) -> Array[Hash[String, untyped]]
       def record(document, operation_name, variables)
-        responses = @responses.fetch(document) { raise ArgumentError, "no response is stubbed for #{operation_name}" }
+        answer = @responses.fetch(document) { raise ArgumentError, "no response is stubbed for #{operation_name}" }
         (@calls[document] ||= []) << variables
-        responses
+        answer.call(variables)
       end
     end
   end

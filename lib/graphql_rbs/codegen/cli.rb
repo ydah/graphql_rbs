@@ -30,7 +30,7 @@ module GraphqlRbs
           @err.puts USAGE
           1
         end
-      rescue Error, OptionParser::ParseError => e
+      rescue Error, OptionParser::ParseError, SystemCallError => e
         @err.puts "graphql-rbs: #{e.message}"
         1
       end

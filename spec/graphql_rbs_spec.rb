@@ -98,6 +98,7 @@ RSpec.describe GraphqlRbs do
       expect([color::RED.unknown?, unknown.unknown?, unknown.value]).to eq([false, true, "BLUE"])
       expect(color::RED).to be_frozen
       expect(color::RED.to_graphql).to eq("RED")
+      expect([color::RED.inspect, unknown.inspect]).to match([/ RED>\z/, / BLUE \(unknown\)>\z/])
     end
   end
 
@@ -115,6 +116,17 @@ RSpec.describe GraphqlRbs do
       expect(matched).to eq("x")
       expect(a.deconstruct_keys(%i[name missing])).to eq({ name: "x" })
       expect(a.deconstruct_keys(nil)).to eq({ name: "x", note: nil })
+    end
+  end
+
+  it "finds enums and objects in a Hash or a Set by their values, and tells classes apart" do
+    [color, input].zip([["RED"], [{ name: "x", note: nil }]]) do |type, (value)|
+      build = ->(from, with = value) { with.is_a?(Hash) ? from.new(**with) : from.new(with) }
+      other = value.is_a?(Hash) ? { name: "y", note: nil } : "BLUE"
+      found = { build.call(type) => 1 }
+      expect([found[build.call(type)], found[build.call(type, other)], found[build.call(Class.new(type))]])
+        .to eq([1, nil, nil])
+      expect([build.call(type), build.call(type), build.call(type, other)].uniq.size).to eq(2)
     end
   end
 
@@ -165,7 +177,8 @@ RSpec.describe GraphqlRbs do
     it "decodes and encodes the bundled scalars" do
       time = GraphqlRbs::Scalars::ISO8601Time.decode("2026-01-02T03:04:05Z")
       expect([time.year, GraphqlRbs::Scalars::ISO8601Time.encode(time)]).to eq([2026, "2026-01-02T03:04:05Z"])
-      expect(GraphqlRbs::Scalars::ISO8601Date.decode("2026-01-02").yday).to eq(2)
+      date = GraphqlRbs::Scalars::ISO8601Date.decode("2026-01-02")
+      expect([date.yday, GraphqlRbs::Scalars::ISO8601Date.encode(date)]).to eq([2, "2026-01-02"])
       expect(GraphqlRbs::Scalars::BigDecimal.encode(GraphqlRbs::Scalars::BigDecimal.decode("1.10"))).to eq("1.1")
       expect(GraphqlRbs::Scalars::Passthrough.decode({ "a" => 1 })).to eq({ "a" => 1 })
     end

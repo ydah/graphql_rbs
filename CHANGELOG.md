@@ -33,6 +33,8 @@
 
 ### Fixed
 
+- A misspelled key in the config, such as `enum_unkown: raise`, is an error. It was ignored, and the setting kept its default
+- `graphql-rbs` prints one line, not a backtrace, for a config that is missing, is not valid YAML, or has a value of the wrong kind, and for files it cannot read or write
 - An `EOFError` raised in the block of `subscribe` reaches the caller. `Net::HTTP` could take it for the end of the response, and `StreamInterrupted` was raised instead
 - `to_json` of a generated object or enum writes its values. `JSON.generate` wrote text like `#<GitHubClient::ActorQuery::Data>`, and ActiveSupport wrote an enum as `{"value":"OPEN","unknown":false}`
 - A response of `GraphqlRbs::HTTP` that was cut off within its body raises `EOFError`. It raised an `HTTPError` with status 200

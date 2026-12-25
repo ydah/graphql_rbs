@@ -150,6 +150,14 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
+  it "does not touch files that are current, so that nothing reloads them" do
+    cli("generate", "-c", config)
+    paths = Dir[File.join(@dir, "{gen,sig}/**/*.rb*")]
+    paths.each { |path| File.utime(0, 0, path) }
+    expect(cli("generate", "-c", config).first).to eq(0)
+    expect(paths.map { |path| File.mtime(path).to_i }).to eq([0, 0, 0])
+  end
+
   it "produces the same bytes in another directory, with no absolute paths" do
     cli("generate", "-c", config)
     Dir.mktmpdir do |other|
@@ -295,6 +303,85 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(message).to eq("Api::Types::State: more than one type or fragment maps to this name")
     end
 
+    it "rejects operations that would be written to one file, or to one of the generator's own" do
+      ambiguous = "operation names must map to distinct file names; %s.rb is ambiguous"
+      two = "query getUser { user(id: 1) { id } }\nquery GetUser { user(id: 1) { id } }\n"
+      expect(error_for({ "q.graphql" => two }, schema)).to eq(format(ambiguous, "get_user"))
+      expect(error_for({ "q.graphql" => "query Index { user(id: 1) { id } }\n" },
+                       schema)).to eq(format(ambiguous, "index"))
+    end
+
+    it "rejects two variables or two input fields that map to the same Ruby name" do
+      sdl = "input By { aB: Int a_b: Int }\ntype Query { x(a: Int, b: Int, by: By): Int }\n"
+      expect(error_for({ "q.graphql" => "query Q($aB: Int, $a_b: Int) { x(a: $aB, b: $a_b) }\n" }, sdl))
+        .to eq("Api::Q.execute: more than one field maps to the Ruby name a_b")
+      expect(error_for({ "q.graphql" => "query Q($by: By) { x(by: $by) }\n" }, sdl))
+        .to eq("Api::Types::By: more than one field maps to the Ruby name a_b")
+    end
+
+    it "says which file is missing or cannot be read" do
+      expect(error_for({}, schema)).to eq("no .graphql documents match ops/*.graphql")
+      expect(error_for({ "user.graphql" => query }, schema, "schema" => "none.graphql"))
+        .to eq("schema not found: #{@dir}/none.graphql")
+      config = project(@dir, { "user.graphql" => query }, schema, "schema" => "ops")
+      expect(cli("check", "-c", config)).to match([1, "", /\Agraphql-rbs: Is a directory/])
+      expect(error_for({ "user.graphql" => query }, "type Query {")).to start_with("#{@dir}/schema.graphql: ")
+      expect(cli("check", "-c", "none.yml")).to eq([1, "", "graphql-rbs: config not found: none.yml\n"])
+    end
+
+    it "rejects a config with a misspelled key or a value of the wrong kind" do
+      coder = "GraphqlRbs::Scalars::ISO8601Date"
+      out = { "ruby" => "gen", "rbs" => "sig" }
+      {
+        { "enum_unkown" => "raise" } => "unknown key(s): enum_unkown",
+        { "output" => out.merge("rbl" => "rbi") } => "unknown key(s): output.rbl",
+        { "scalars" => { "Date" => { "coder" => coder, "type" => "Date", "smaple" => 1 } } } =>
+          "unknown key(s): scalars.Date.smaple",
+        { "scalars" => { "Date" => { "coder" => coder } } } => "scalars.Date needs both coder and type",
+        { "scalars" => { "Date" => { "type" => "Date" } } } => "scalars.Date needs both coder and type",
+        { "scalars" => { "Date" => coder } } => "scalars.Date needs both coder and type",
+        { "scalars" => ["Date"] } => "scalars must be a mapping",
+        { "output" => "gen" } => "output must be a mapping",
+        { "output" => out.merge("rbi" => 1) } => "output.rbi must be a path",
+        { "schema" => ["schema.graphql"] } => "schema must be a path",
+        { "documents" => [1] } => "documents must be a path",
+        { "testing" => true } => "testing must be a path",
+        { "namespace" => "api" } => "namespace must be a constant path",
+        { "namespace" => 1 } => "namespace must be a constant path",
+        { "enum_unknown" => "ignore" } => "enum_unknown must be value or raise",
+        { "sorbet_sigil" => "strickt" } => "sorbet_sigil must be ignore or false or true or strict or strong"
+      }.each do |change, message|
+        expect(error_for({ "user.graphql" => query }, schema, change)).to eq("#{@dir}/graphql_rbs.yml: #{message}")
+      end
+    end
+
+    it "reports a config that is not a YAML mapping" do
+      path = File.join(@dir, "graphql_rbs.yml")
+      { "" => "missing required key(s)", "- a" => "expected a mapping", "a: [" => "did not find expected" }
+        .each do |text, message|
+          File.write(path, text)
+          expect(cli("check", "-c",
+                     path)).to match([1, "", /\Agraphql-rbs: .*#{Regexp.escape(path)}.*#{Regexp.escape(message)}/])
+        end
+    end
+
+    it "takes YAML aliases, and an unquoted true for the sigil" do
+      config = project(@dir, { "user.graphql" => query }, schema)
+      File.write(config,
+                 "#{File.read(config)}sorbet_sigil: true\nscalars:\n  A: &time { coder: A, type: B }\n  B: *time\n")
+      expect(cli("generate", "-c", config)).to match([0, "", anything])
+      expect(File.read(File.join(@dir, "gen/user_query.rb"))).to start_with("# typed: true\n")
+    end
+
+    it "shows the usage for an unknown command, and names an unknown option" do
+      expect(cli("generat")).to match([1, "", /\AUsage:/])
+      expect(cli("check", "--conf")).to match([1, "", /\Agraphql-rbs: .*--conf/])
+      Dir.chdir(@dir) do
+        expect(cli("schema", "fetch", "http://127.0.0.1:1/"))
+          .to eq([1, "", "graphql-rbs: schema fetch needs -o PATH or a config file\n"])
+      end
+    end
+
     it "names the missing config keys" do
       File.write(File.join(@dir, "graphql_rbs.yml"), { "schema" => "s.graphql", "output" => { "ruby" => "x" } }.to_yaml)
       status, _, err = cli("check", "-c", File.join(@dir, "graphql_rbs.yml"))
@@ -402,6 +489,12 @@ RSpec.describe GraphqlRbs::Codegen do
       File.write(File.join(@dir, "date.yml"), "scalars:\n  Date: { sample: 2026-01-02 }\n")
       expect { GraphqlRbs::Codegen::Config.load(File.join(@dir, "date.yml")) }
         .to raise_error(GraphqlRbs::Codegen::Error, /class: Date; put the value in quotes/)
+    end
+
+    it "rejects a __typename the selection cannot have" do
+      @document = "query K { thing { ... on User { name } ... on Org { id } } }"
+      expect(data(thing: { __typename: "Org" })["thing"]).to eq({ "__typename" => "Org", "id" => "id" })
+      expect { data(thing: { __typename: "Orc" }) }.to raise_error(ArgumentError, "thing cannot be a Orc")
     end
 
     it "rejects an override the operation does not select" do
@@ -517,6 +610,19 @@ RSpec.describe GraphqlRbs::Codegen do
         end
       end
       [server, thread, seen]
+    end
+
+    it "reports what the server answers instead of its schema, and leaves the file alone" do
+      server, thread, = serve(sdl) do
+        { "errors" => [{ "message" => "introspection is off" }, { "message" => "sorry" }] }
+      end
+      output = File.join(@dir, "schema.graphql")
+      expect(cli("schema", "fetch", "http://127.0.0.1:#{server.addr[1]}/", "-o", output))
+        .to eq([1, "", "graphql-rbs: introspection failed: introspection is off, sorry\n"])
+      expect(File).not_to exist(output)
+    ensure
+      thread.kill
+      server.close
     end
 
     def fetch(sdl, *args, &)

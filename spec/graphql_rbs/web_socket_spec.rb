@@ -91,6 +91,15 @@ RSpec.describe GraphqlRbs::WebSocket do
                                  { "type" => "pong" }, 1000])
   end
 
+  it "takes headers and connection_params as a Hash" do
+    client, server = serve(headers: { "X-Token" => "t" }, connection_params: { "token" => "p" }) do |m|
+      m["type"] == "connection_init" ? [ack, complete] : []
+    end
+    expect(stream(client)).to eq([])
+    expect(server.value.env).to include("HTTP_X_TOKEN" => "t")
+    expect(server.value.received.first).to eq({ "type" => "connection_init", "payload" => { "token" => "p" } })
+  end
+
   it "yields the errors of an operation the server rejects" do
     client, = serve do |m|
       m["type"] == "subscribe" ? { "id" => "1", "type" => "error", "payload" => [{ "message" => "no" }] } : ack

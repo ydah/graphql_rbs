@@ -7,9 +7,11 @@ require "uri"
 module GraphqlRbs
   # Default Client: one POST per operation with Net::HTTP, no retries.
   class HTTP < Client
-    # keep_alive is the number of seconds an idle connection may be reused; nil opens a connection for every request.
+    # headers is a Hash, or a proc that every request calls. keep_alive is the number of seconds an idle connection may
+    # be reused; nil opens a connection for every request.
     #: (
-    #|   String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?timeout: Numeric, ?keep_alive: Numeric?
+    #|   String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String],
+    #|   ?timeout: Numeric, ?keep_alive: Numeric?
     #| ) -> void
     def initialize(url, headers: -> { {} }, timeout: 30, keep_alive: nil)
       super()
@@ -17,7 +19,7 @@ module GraphqlRbs
       raise ArgumentError, "not an HTTP or HTTPS URL: #{url}" unless uri.is_a?(URI::HTTP)
 
       @uri = uri #: URI::HTTP
-      @headers = headers
+      @headers = headers.is_a?(Hash) ? -> { headers } : headers #: ^() -> Hash[String, String]
       @timeout = timeout
       @keep_alive = keep_alive
       @idle = [] #: Array[[Net::HTTP, Float]]

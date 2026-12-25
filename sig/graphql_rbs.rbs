@@ -127,7 +127,7 @@ module GraphqlRbs
     @idle: Array[untyped]
     @idle_pid: Integer
     @lock: Mutex
-    def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?timeout: Numeric, ?keep_alive: Numeric?) -> void
+    def initialize: (String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String], ?timeout: Numeric, ?keep_alive: Numeric?) -> void
 
     private
 
@@ -148,7 +148,7 @@ module GraphqlRbs
     @headers: ^() -> Hash[String, String]
     @connection_params: ^() -> Hash[String, untyped]?
     @timeout: Numeric
-    def initialize: (String | URI::Generic url, ?headers: ^() -> Hash[String, String], ?connection_params: ^() -> Hash[String, untyped]?, ?timeout: Numeric) -> void
+    def initialize: (String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String], ?connection_params: Hash[String, untyped] | ^() -> Hash[String, untyped]?, ?timeout: Numeric) -> void
 
     private
 

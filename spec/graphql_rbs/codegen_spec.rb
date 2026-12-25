@@ -41,6 +41,12 @@ RSpec.describe GraphqlRbs::Codegen do
 
   let(:config) { project(@dir, { "user.graphql" => query }, schema) }
 
+  it "shows its commands and its version" do
+    run = ->(flag) { IO.popen([RbConfig.ruby, "-W0", "-Ilib", "exe/graphql-rbs", flag], &:read) }
+    expect(run.call("--help")).to include("graphql-rbs generate", "graphql-rbs schema fetch URL", "--header")
+    expect(run.call("--version")).to eq("graphql-rbs #{GraphqlRbs::VERSION}\n")
+  end
+
   it "gives a coder the whole value of a scalar that is an array in Ruby" do
     stub_const("RangeCoder", Module.new { def self.encode(value) = value.join("..") })
     ranges = <<~GRAPHQL

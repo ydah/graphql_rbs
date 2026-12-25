@@ -11,11 +11,11 @@ module GraphqlRbs
   class WebSocket < Client
     PROTOCOL = "graphql-transport-ws" #: String
 
-    # connection_params returns the payload of connection_init. timeout is how long the server may stay silent, pings
-    # included.
+    # connection_params is the payload of connection_init. It and headers are a Hash, or a proc that every subscription
+    # calls. timeout is how long the server may stay silent, pings included.
     #: (
-    #|   String | URI::Generic url, ?headers: ^() -> Hash[String, String],
-    #|   ?connection_params: ^() -> Hash[String, untyped]?, ?timeout: Numeric
+    #|   String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String],
+    #|   ?connection_params: Hash[String, untyped] | ^() -> Hash[String, untyped]?, ?timeout: Numeric
     #| ) -> void
     def initialize(url, headers: -> { {} }, connection_params: -> {}, timeout: 30)
       require "websocket/driver"
@@ -24,8 +24,9 @@ module GraphqlRbs
       raise ArgumentError, "not a ws or wss URL: #{url}" unless %w[ws wss].include?(uri.scheme) && uri.hostname
 
       @uri = uri #: URI::Generic
-      @headers = headers
-      @connection_params = connection_params
+      @headers = headers.is_a?(Hash) ? -> { headers } : headers #: ^() -> Hash[String, String]
+      params = connection_params
+      @connection_params = params.is_a?(Hash) ? -> { params } : params #: ^() -> Hash[String, untyped]?
       @timeout = timeout
     end
 

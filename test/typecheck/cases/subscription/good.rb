@@ -9,3 +9,8 @@ end
 
 raise titles.inspect unless titles == ["Hello"]
 raise client.last_variables.inspect unless client.last_variables == { "id" => "1" }
+
+GraphqlRbs::HTTP.new("https://example.com/", headers: { "X-Token" => "t" })
+GraphqlRbs::HTTP.new("https://example.com/", headers: -> { { "X-Token" => "t" } })
+GraphqlRbs::WebSocket.new("wss://example.com/", headers: { "X-Token" => "t" }, connection_params: { "token" => 1 })
+GraphqlRbs::WebSocket.new("wss://example.com/", headers: -> { { "X-Token" => "t" } }, connection_params: -> {})

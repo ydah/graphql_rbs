@@ -14,6 +14,8 @@ module GraphqlRbs
   end
 
   class StreamInterrupted < StandardError
+    attr_reader code: Integer?
+    def initialize: (?String? message, ?code: Integer?) -> void
   end
 
   class DecodeError < StandardError
@@ -157,6 +159,7 @@ module GraphqlRbs
     class Connection
       attr_reader url: String
       attr_reader end_reason: String
+      attr_reader end_code: Integer?
       @messages: Array[Hash[String, untyped]]
       @driver: untyped
       @timeout: Numeric

@@ -41,7 +41,17 @@ module GraphqlRbs
   end
 
   # The connection of a subscription ended before the server completed it.
-  class StreamInterrupted < StandardError; end
+  class StreamInterrupted < StandardError
+    # The code that a WebSocket server closed the connection with, such as 4403 when it refuses the client.
+    #: Integer?
+    attr_reader :code
+
+    #: (?String? message, ?code: Integer?) -> void
+    def initialize(message = nil, code: nil)
+      @code = code
+      super(message)
+    end
+  end
 
   class HTTPError < StandardError
     #: Integer

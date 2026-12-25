@@ -59,7 +59,8 @@ module GraphqlRbs
         when "complete" then return
         end
       end
-      raise StreamInterrupted, "the server ended the stream of #{operation_name}: #{connection.end_reason}"
+      raise StreamInterrupted.new("the server ended the stream of #{operation_name}: #{connection.end_reason}",
+                                  code: connection.end_code)
     end
 
     # A socket and the driver that reads and writes WebSocket frames on it.
@@ -71,15 +72,22 @@ module GraphqlRbs
       #: String
       attr_reader :end_reason
 
+      #: Integer?
+      attr_reader :end_code
+
       #: (URI::Generic uri, Hash[String, String] headers, Numeric timeout) -> void
       def initialize(uri, headers, timeout)
         @url = uri.to_s #: String
         @end_reason = "the connection was lost" #: String
+        @end_code = nil #: Integer?
         @messages = [] #: Array[Hash[String, untyped]]
         @driver = ::WebSocket::Driver.client(self, protocols: [PROTOCOL]) #: untyped
         headers.each { |name, value| @driver.set_header(name, value) }
         @driver.on(:message) { |event| @messages << JSON.parse(event.data) }
-        @driver.on(:close) { |event| @end_reason = "#{event.code} #{event.reason}".strip }
+        @driver.on(:close) do |event|
+          @end_code = event.code
+          @end_reason = "#{event.code} #{event.reason}".strip
+        end
         @timeout = timeout #: Numeric
         options = { connect_timeout: timeout } #: Hash[Symbol, untyped]
         @tcp = Socket.tcp(uri.hostname.to_s, uri.port.to_i, **options) #: untyped

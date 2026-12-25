@@ -100,9 +100,13 @@ RSpec.describe GraphqlRbs::WebSocket do
 
   it "raises when the connection ends before the operation completes" do
     client, = serve { :close }
-    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /stream of S: 4403 Forbidden/)
+    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /stream of S: 4403 Forbidden/) { |error|
+      expect(error.code).to eq(4403)
+    }
     client, = serve { :drop }
-    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the connection was lost/)
+    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the connection was lost/) { |error|
+      expect(error.code).to be_nil
+    }
   end
 
   it "raises when the server stays silent for longer than the timeout" do

@@ -250,6 +250,12 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(api::GetUser::DOCUMENT).to start_with("query getUser")
   end
 
+  it "keeps a document whole that has a line like the end of its heredoc" do
+    text = "query Q {\n  GRAPHQL\n  GRAPHQL_\n}\n"
+    api = load_generated({ "q.graphql" => text }, "type Query { GRAPHQL: Int GRAPHQL_: Int }")
+    expect(api::Q::DOCUMENT).to eq(text)
+  end
+
   it "defines a fragment before the fragments that spread it in a nested selection" do
     api = load_generated({ "q.graphql" => <<~GRAPHQL }, "type Query { user: User }\ntype User { id: ID! best: User }\n")
       query Q { user { ...A } }

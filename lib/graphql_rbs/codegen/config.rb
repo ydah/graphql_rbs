@@ -4,14 +4,14 @@ require "yaml"
 
 module GraphqlRbs
   module Codegen
-    CONFIG_KEYS = %w[schema documents namespace output sorbet_sigil enum_unknown persisted_documents testing
-                     scalars].freeze
-    CONFIG_CHOICES = { "enum_unknown" => %w[value raise],
+    CONFIG_KEYS = %w[schema documents namespace output autoload sorbet_sigil enum_unknown persisted_documents
+                     testing scalars].freeze
+    CONFIG_CHOICES = { "autoload" => %w[false true], "enum_unknown" => %w[value raise],
                        "sorbet_sigil" => %w[ignore false true strict strong] }.freeze
     private_constant :CONFIG_KEYS, :CONFIG_CHOICES
 
-    Config = Data.define(:root, :schema, :documents, :namespace, :ruby_out, :rbs_out, :rbi_out, :sorbet_sigil,
-                         :enum_unknown, :scalars, :persisted_documents, :testing) do
+    Config = Data.define(:root, :schema, :documents, :namespace, :ruby_out, :rbs_out, :rbi_out, :autoload,
+                         :sorbet_sigil, :enum_unknown, :scalars, :persisted_documents, :testing) do
       def self.load(path)
         raw = YAML.safe_load_file(path, aliases: true) || {}
         raise Error, "#{path}: expected a mapping" unless raw.is_a?(Hash)
@@ -30,7 +30,8 @@ module GraphqlRbs
         verify(raw, fail_with)
         { schema: raw["schema"], documents: Array(raw["documents"]), namespace: raw["namespace"],
           ruby_out: raw["output"]["ruby"], rbs_out: raw["output"]["rbs"], rbi_out: raw["output"]["rbi"],
-          sorbet_sigil: sorbet_sigil(raw), enum_unknown: raw.fetch("enum_unknown", "value"),
+          autoload: raw["autoload"].to_s == "true", sorbet_sigil: sorbet_sigil(raw),
+          enum_unknown: raw.fetch("enum_unknown", "value"),
           persisted_documents: raw["persisted_documents"], testing: raw["testing"],
           scalars: parse_scalars(raw["scalars"].to_h, fail_with) }
       end

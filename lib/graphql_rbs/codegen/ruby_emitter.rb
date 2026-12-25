@@ -19,24 +19,33 @@ module GraphqlRbs
         files["types.rb"] = file(nil, ["module Types", *body(types), "end"]) if types.any?
         files["fragments.rb"] = file(nil, ["module Fragments", *body(fragments), "end"]) if fragments.any?
         program.operations.each { |op| files["#{op.file}.rb"] = file(op.source, operation(op)) }
-        files["index.rb"] = index(files.keys)
+        files["index.rb"] = index(program, files.keys)
         files
       end
 
       private
 
       def file(source, lines)
-        modules = @config.namespace.split("::")
-        nested = modules.reverse.reduce(lines) { |inner, name| ["module #{name}", *indent(inner), "end"] }
-        ["# typed: #{@config.sorbet_sigil}", "# frozen_string_literal: true", header(source), "", *nested,
+        ["# typed: #{@config.sorbet_sigil}", "# frozen_string_literal: true", header(source), "", *nest(lines),
          ""].join("\n")
+      end
+
+      def nest(lines)
+        @config.namespace.split("::").reverse.reduce(lines) { |inner, name| ["module #{name}", *indent(inner), "end"] }
       end
 
       def header(source) = "#{HEADER}#{" from #{source}" if source}. DO NOT EDIT."
 
-      def index(names)
-        requires = names.map { |n| "require_relative \"#{n.delete_suffix(".rb")}\"" }
-        ["# frozen_string_literal: true", header(nil), "", 'require "graphql_rbs"', *requires, ""].join("\n")
+      def index(program, files)
+        names = files.map { |file| file.delete_suffix(".rb") }
+        operations = program.operations.to_h { |op| [op.file, short(op.const)] }
+        load = if @config.autoload
+                 autoloads = names.map { |n| "autoload :#{operations.fetch(n, n.capitalize)}, \"\#{__dir__}/#{n}\"" }
+                 ["", *nest(autoloads)]
+               else
+                 names.map { |n| "require_relative \"#{n}\"" }
+               end
+        ["# frozen_string_literal: true", header(nil), "", 'require "graphql_rbs"', *load, ""].join("\n")
       end
 
       def indent(lines) = lines.map { |l| l.empty? ? l : "  #{l}" }

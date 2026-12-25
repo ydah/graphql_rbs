@@ -37,7 +37,13 @@ module GraphqlRbs
       Validator.validate!(schema, document, config)
       naming = Naming.new(config)
       program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
-      Output.new(files: emit(program, config), warnings: Deprecations.warnings(schema, document) + naming.warnings)
+      warnings = unknown_scalars(schema, config) + Deprecations.warnings(schema, document) + naming.warnings
+      Output.new(files: emit(program, config), warnings: warnings)
+    end
+
+    def self.unknown_scalars(schema, config)
+      names = config.scalars.keys.reject { |name| schema.get_type(name)&.kind&.scalar? }
+      names.map { |name| "scalars.#{name} in the config is not a scalar of the schema" }
     end
 
     def self.emit(program, config)

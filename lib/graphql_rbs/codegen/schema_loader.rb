@@ -31,6 +31,42 @@ module GraphqlRbs
         fragment Fields on __Type { fields { name args { name } } }
       GRAPHQL
 
+      # Finds what graphql-ruby fails on without naming it.
+      class Mistakes < GraphQL::Language::Visitor
+        def self.in(document)
+          defined = document.definitions.grep(GraphQL::Language::Nodes::DirectiveDefinition).map(&:name)
+          new(document, defined + GraphQL::Schema.default_directives.keys).tap(&:visit).found
+        end
+
+        attr_reader :found
+
+        def initialize(document, directives)
+          super(document)
+          @directives = directives
+          @found = []
+        end
+
+        def on_directive(node, parent)
+          add(node, "directive @#{node.name} is not defined") unless @directives.include?(node.name)
+          super
+        end
+
+        def on_field_definition(node, parent)
+          add(node, "field #{node.name} has no type") unless node.type
+          super
+        end
+
+        def on_input_value_definition(node, parent)
+          add(node, "#{node.name} has no type") unless node.type
+          super
+        end
+
+        private
+
+        def add(node, message) = @found << [node.line, node.col, message]
+      end
+      private_constant :Mistakes
+
       module_function
 
       def load(path)
@@ -41,14 +77,32 @@ module GraphqlRbs
 
       def parse(path)
         text = File.read(path, encoding: "UTF-8")
-        return GraphQL::Schema.from_definition(text) unless path.end_with?(".json")
-
-        json = JSON.parse(text)
-        from_introspection(json.key?("data") ? json : { "data" => json })
+        path.end_with?(".json") ? parse_json(path, JSON.parse(text)) : parse_sdl(path, text)
       rescue Errno::ENOENT
         raise Error, "schema not found: #{path}"
       rescue GraphQL::Error, JSON::ParserError => e
         raise Error, "#{path}: #{e.message}"
+      end
+
+      def parse_sdl(path, text)
+        GraphQL::Schema.from_definition(text)
+      rescue GraphQL::Error
+        raise
+      rescue StandardError => e # graphql-ruby checks little and fails with any error
+        mistakes = Mistakes.in(GraphQL.parse(text)).map { |line, col, message| "#{path}:#{line}:#{col}: #{message}" }
+        raise Error, mistakes.empty? ? "#{path}: invalid schema: #{e.message}" : mistakes.join("\n")
+      end
+
+      def parse_json(path, json)
+        json = { "data" => json } unless json.is_a?(Hash) && (json.key?("data") || json.key?("errors"))
+        unless json["data"].is_a?(Hash) && json["data"]["__schema"].is_a?(Hash)
+          errors = " but errors: #{JSON.generate(json["errors"])}" if json["errors"]
+          raise Error, "#{path}: not the result of an introspection query, it has no __schema#{errors}"
+        end
+
+        from_introspection(json)
+      rescue KeyError, NoMethodError, TypeError, ArgumentError => e
+        raise Error, "#{path}: invalid introspection result: #{e.message}"
       end
 
       # graphql-ruby leaves out @oneOf and the interfaces of an interface.
@@ -71,9 +125,9 @@ module GraphqlRbs
         if response["errors"]
           raise Error, "introspection failed: #{response["errors"].map { |e| e["message"] }.join(", ")}"
         end
-        return "#{JSON.pretty_generate(response)}\n" if path.end_with?(".json")
 
-        from_introspection(response).to_definition
+        schema = parse_json(url, response)
+        path.end_with?(".json") ? "#{JSON.pretty_generate(response)}\n" : schema.to_definition
       rescue HTTPError, IOError, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError,
              ArgumentError, URI::InvalidURIError => e
         raise Error, "#{url}: #{e.message}"

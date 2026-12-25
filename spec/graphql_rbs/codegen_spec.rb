@@ -373,6 +373,45 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(cli("check", "-c", "none.yml")).to eq([1, "", "graphql-rbs: config not found: none.yml\n"])
     end
 
+    it "says where the schema is wrong" do
+      {
+        "type Query {\n  a: }" => ":2:3: field a has no type",
+        "type Query { a(b: ): Int }" => ":1:16: b has no type",
+        "type Query { a: Int }\ntype User @key(fields: \"id\") { id: ID }" => ":2:11: directive @key is not defined",
+        "type Query { a(b: Query): Int }" => ": invalid schema: Invalid input type for Query.a.b"
+      }.each do |sdl, message|
+        expect(error_for({ "user.graphql" => query }, sdl)).to start_with("#{@dir}/schema.graphql#{message}")
+      end
+    end
+
+    it "says why a JSON file is not a schema" do
+      no_schema = "not the result of an introspection query, it has no __schema"
+      {
+        "[]" => no_schema, "{}" => no_schema, '{"data":null}' => no_schema,
+        '{"errors":[{"message":"no"}]}' => "#{no_schema} but errors: [{\"message\":\"no\"}]",
+        '{"__schema":{"types":[{}]}}' => "invalid introspection result: key not found: \"name\""
+      }.each do |json, message|
+        config = { "schema" => "schema.json" }
+        File.write(File.join(@dir, "schema.json"), json)
+        expect(error_for({ "user.graphql" => query }, schema, config)).to eq("#{@dir}/schema.json: #{message}")
+      end
+    end
+
+    it "names an empty document" do
+      expect(error_for({ "empty.graphql" => "# todo\n" }, schema))
+        .to eq("ops/empty.graphql: Unexpected end of document")
+    end
+
+    it "warns about a scalar in the config that the schema does not have" do
+      coder = { "coder" => "GraphqlRbs::Scalars::ISO8601Date", "type" => "Date" }
+      operation = { "q.graphql" => "query Q { user(id: 1) { id } }" }
+      config = project(@dir, operation, schema, "scalars" => { "Dat" => coder, "User" => coder })
+      expect(cli("generate", "-c", config)).to eq([0, "", <<~TEXT])
+        warning: scalars.Dat in the config is not a scalar of the schema
+        warning: scalars.User in the config is not a scalar of the schema
+      TEXT
+    end
+
     it "rejects a config with a misspelled key or a value of the wrong kind" do
       coder = "GraphqlRbs::Scalars::ISO8601Date"
       out = { "ruby" => "gen", "rbs" => "sig" }
@@ -665,6 +704,20 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(cli("schema", "fetch", "http://127.0.0.1:#{server.addr[1]}/", "-o", output))
         .to eq([1, "", "graphql-rbs: introspection failed: introspection is off, sorry\n"])
       expect(File).not_to exist(output)
+    ensure
+      thread.kill
+      server.close
+    end
+
+    it "refuses an answer without a schema, and a header without a value" do
+      server, thread, = serve(sdl) { { "data" => {} } }
+      url = "http://127.0.0.1:#{server.addr[1]}/"
+      output = File.join(@dir, "schema.json")
+      expect(cli("schema", "fetch", url, "-o", output))
+        .to eq([1, "", "graphql-rbs: #{url}: not the result of an introspection query, it has no __schema\n"])
+      expect(File).not_to exist(output)
+      expect(cli("schema", "fetch", url, "-o", output, "-H", "token"))
+        .to eq([1, "", "graphql-rbs: invalid argument: -H expected \"Name: value\"\n"])
     ensure
       thread.kill
       server.close

@@ -8,6 +8,10 @@ module GraphqlRbs
       instance_variables.to_h { |iv| [iv.to_s.delete_prefix("@").to_sym, instance_variable_get(iv)] }
     end
 
+    # The names are those of the Ruby attributes. Without this, JSON.generate writes "#<Module::Class>".
+    #: (?untyped state) -> String
+    def to_json(state = nil) = to_h.to_json(state)
+
     #: (Array[Symbol]? keys) -> Hash[Symbol, untyped]
     def deconstruct_keys(keys)
       return to_h if keys.nil?

@@ -18,6 +18,8 @@
 - `generate` and `check` warn about the deprecated fields, arguments and enum values that the operations use
 - `GraphqlRbs::HTTPError#headers`, for example to read `retry-after`
 - Rails can load the generated files by itself; see the README
+- `GraphqlRbs.pages` loads every page of a connection
+- `stub` of `GraphqlRbs::Testing::StubClient` takes a block that answers by the variables
 
 ### Changed
 
@@ -28,6 +30,7 @@
 
 ### Fixed
 
+- `to_json` of a generated object or enum writes its values. `JSON.generate` wrote text like `#<GitHubClient::ActorQuery::Data>`, and ActiveSupport wrote an enum as `{"value":"OPEN","unknown":false}`
 - A response of `GraphqlRbs::HTTP` that was cut off within its body raises `EOFError`. It raised an `HTTPError` with status 200
 - `graphql-rbs schema fetch` keeps deprecated arguments and input fields. An operation that uses one was refused as invalid
 - `graphql-rbs schema fetch` prints one line, not a backtrace, when the server cannot be reached or refuses the request

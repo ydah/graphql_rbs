@@ -79,6 +79,9 @@ module GraphqlRbs
     sig { returns(T::Hash[Symbol, T.untyped]) }
     def to_h; end
 
+    sig { params(state: T.untyped).returns(String) }
+    def to_json(state = nil); end
+
     sig { params(keys: T.nilable(T::Array[Symbol])).returns(T::Hash[Symbol, T.untyped]) }
     def deconstruct_keys(keys); end
 
@@ -95,6 +98,12 @@ module GraphqlRbs
   class Enum
     sig { returns(String) }
     def value; end
+
+    sig { params(state: T.untyped).returns(String) }
+    def to_json(state = nil); end
+
+    sig { params(options: T.untyped).returns(String) }
+    def as_json(options = nil); end
 
     sig { params(value: String, unknown: T::Boolean).void }
     def initialize(value, unknown: false); end
@@ -214,10 +223,11 @@ module GraphqlRbs
           operation: T.untyped,
           data: T.nilable(T::Hash[T.untyped, T.untyped]),
           errors: T.nilable(T::Array[T::Hash[T.untyped, T.untyped]]),
-          extensions: T.nilable(T::Hash[T.untyped, T.untyped])
+          extensions: T.nilable(T::Hash[T.untyped, T.untyped]),
+          answer: T.nilable(T.proc.params(arg0: T::Hash[String, T.untyped]).returns(T::Hash[T.untyped, T.untyped]))
         ).void
       end
-      def stub(operation, data: nil, errors: nil, extensions: nil); end
+      def stub(operation, data: nil, errors: nil, extensions: nil, &answer); end
 
       sig { params(operation: T.untyped, events: T::Hash[T.untyped, T.untyped]).void }
       def stub_events(operation, *events); end
@@ -260,6 +270,13 @@ module GraphqlRbs
       def self.encode(value); end
     end
   end
+
+  sig do
+    type_parameters(:T)
+      .params(load: T.proc.params(arg0: T.nilable(String)).returns(T.nilable(T.type_parameter(:T))))
+      .returns(T::Enumerator[T.type_parameter(:T)])
+  end
+  def self.pages(&load); end
 
   sig { params(variables: T::Hash[String, T.untyped]).returns(T::Hash[String, T.untyped]) }
   def self.variables(variables); end

@@ -19,7 +19,8 @@ module GraphqlRbs
         for if in module next nil not or redo rescue retry return self super then true undef unless until when while
         yield
       ].freeze
-      RESERVED_METHODS = (OBJECT_METHODS + KEYWORDS + %w[to_h deconstruct_keys to_graphql initialize]).to_set.freeze
+      RUNTIME_METHODS = %w[to_h to_json as_json deconstruct_keys to_graphql initialize].freeze
+      RESERVED_METHODS = (OBJECT_METHODS + KEYWORDS + RUNTIME_METHODS).to_set.freeze
       # The generated signatures refer to these by their short names, so no generated constant may shadow them.
       SIGNATURE_CONSTANTS = %w[String Integer Float Array Hash Time Date BigDecimal GraphqlRbs].freeze
       RESERVED_CONSTANTS = %w[Data Result Types Fragments].freeze

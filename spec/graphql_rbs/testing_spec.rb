@@ -26,6 +26,13 @@ RSpec.describe GraphqlRbs::Testing::StubClient do
     expect(client.calls(operation)).to eq([{ "id" => "1" }, { "id" => "2" }])
   end
 
+  it "answers each call with what a block makes of its variables" do
+    client.stub(operation) { |variables| variables["id"] == "1" ? { data: { name: "a" } } : { data: { nom: "b" } } }
+    expect(post({ "id" => "1" })).to eq({ "data" => { "name" => "a" } })
+    expect { post({ "id" => "2" }) }.to raise_error(GraphqlRbs::DecodeError, /at name/)
+    expect(client.calls(operation).size).to eq(2)
+  end
+
   it "yields the registered events of a subscription in order" do
     client.stub_events(operation, { data: { name: "a" } }, { errors: [{ message: "late" }] })
     events = []

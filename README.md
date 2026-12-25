@@ -145,9 +145,22 @@ The generated code follows these rules:
   ```
 
 - Results are frozen value objects with `==`, `to_h`, and pattern matching. `<Operation>::Data.from_h(hash)` builds one from a hash, which is useful in tests. A missing non-null field, or a value a scalar coder rejects, raises `GraphqlRbs::DecodeError` with its path, such as `actor.owner.name`.
+- `to_json` writes the attributes under their Ruby names, and an enum as its value.
+- `<Enum>.decode("OPEN")` turns text, such as a request parameter, into the enum. Check `unknown?` on the result.
 - A nullable variable or input field accepts nil to omit it, or `GraphqlRbs::NULL` to send an explicit `null`.
 - An input object with `@oneOf` raises an `ArgumentError` unless exactly one of its fields is given.
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this. So does an enum value that differs from another one only in case, such as GitLab's `created_asc` next to `CREATED_ASC`.
+
+`GraphqlRbs.pages` loads a connection page by page. Its block gets the cursor to load after, and returns the connection, which has to select `pageInfo { hasNextPage endCursor }`:
+
+```ruby
+pages = GraphqlRbs.pages do |after|
+  GitHubClient::RepositoryIssues.execute(client, owner: "ruby", name: "ruby", after: after).data!.repository&.issues
+end
+pages.each { |issues| import(issues.nodes) }
+```
+
+It returns an `Enumerator` that sends a request only when the next page is needed, so `pages.first(3)` sends three.
 
 `GraphqlRbs::HTTP` sends one POST per operation and calls the `headers` proc on every request, so a token can rotate. It does not retry. By default it opens a connection for every request; pass `keep_alive: 5` to reuse connections that have been idle for at most 5 seconds, which saves the TCP and TLS handshakes. Connections idle for longer are closed when a later request ends. Choose a number below the server's own idle timeout: a request the server drops while closing the connection raises an error. The client is safe to share between threads and across `fork`.
 
@@ -240,7 +253,7 @@ GitHubClient::ActorQuery.execute(client, id: "1").data!.actor
 client.calls(GitHubClient::ActorQuery) # => [{ "id" => "1" }]
 ```
 
-`stub` also takes `errors:` and `extensions:`. It raises `GraphqlRbs::DecodeError` when the operation cannot decode the data, so a fixture that no longer matches the operation fails where it is written. Calling an operation without a response raises an `ArgumentError`.
+`stub` also takes `errors:` and `extensions:`. To answer by the variables, for example with several pages, give a block that returns these keywords as a hash: `client.stub(GitHubClient::ActorQuery) { |variables| { data: actors.fetch(variables["id"]) } }`. It raises `GraphqlRbs::DecodeError` when the operation cannot decode the data, so a fixture that no longer matches the operation fails where it is written. Calling an operation without a response raises an `ArgumentError`.
 
 With `testing` set, `generate` also writes a file from which `GraphqlRbs::Testing.data` builds response data. Name only the fields the test is about:
 

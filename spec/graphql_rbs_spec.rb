@@ -118,6 +118,41 @@ RSpec.describe GraphqlRbs do
     end
   end
 
+  describe "JSON" do
+    let(:object) { input.new(name: color::RED, note: [input.new(name: "x", note: nil)]) }
+
+    it "writes objects and enums as their values" do
+      json = '{"name":"RED","note":[{"name":"x","note":null}]}'
+      expect([object.to_json, JSON.generate(object), JSON.generate([object])]).to eq([json, json, "[#{json}]"])
+    end
+
+    it "gives ActiveSupport the value of an enum" do
+      expect(color::RED.as_json({ only: :a })).to eq("RED")
+    end
+  end
+
+  describe ".pages" do
+    let(:page_info) { Struct.new(:has_next_page, :end_cursor) }
+    let(:connection) { Struct.new(:page_info) }
+
+    def page(*) = connection.new(page_info.new(*))
+
+    it "loads every page after the cursor of the one before, and only as many as are asked for" do
+      pages = { nil => page(true, "a"), "a" => page(true, "b"), "b" => page(false, "c") }
+      cursors = []
+      all = GraphqlRbs.pages { |after| pages.fetch(after).tap { cursors << after } }
+      expect(all.first(1)).to eq([pages[nil]])
+      expect(cursors).to eq([nil])
+      expect(all.to_a).to eq(pages.values)
+      expect(GraphqlRbs.pages { nil }.to_a).to eq([])
+    end
+
+    it "does not load the same page forever" do
+      expect { GraphqlRbs.pages { page(true, "a") }.to_a }.to raise_error(ArgumentError, /same cursor/)
+      expect { GraphqlRbs.pages { page(true, nil) }.to_a }.to raise_error(ArgumentError, /same cursor/)
+    end
+  end
+
   describe GraphqlRbs::Error do
     it "builds the list from the response errors" do
       errors = GraphqlRbs::Error.list([{ "message" => "boom", "path" => ["a", 0], "extensions" => { "code" => "X" } }])

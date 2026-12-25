@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require "digest"
 require "json"
 
 module GraphqlRbs
@@ -14,6 +15,12 @@ module GraphqlRbs
     UPLOAD_HEADERS = {
       "GraphQL-Require-Preflight" => "true", "Apollo-Require-Preflight" => "true"
     }.freeze #: Hash[String, String]
+
+    # persisted_queries sends the SHA-256 of a document first, and the document only to a server that does not know it.
+    #: (?persisted_queries: bool) -> void
+    def initialize(persisted_queries: false)
+      @persisted_queries = persisted_queries
+    end
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
@@ -53,6 +60,26 @@ module GraphqlRbs
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def payload(document, operation_name, variables)
       { "query" => document, "operationName" => operation_name, "variables" => variables }
+    end
+
+    # Yields the payloads to send, in the form of Apollo's automatic persisted queries if the client uses them. The
+    # block returns the response. A server that answers with one of these two errors has not run the operation.
+    #: (Hash[String, untyped] payload) { (Hash[String, untyped]) -> Hash[String, untyped] } -> Hash[String, untyped]
+    def exchange(payload, &)
+      return yield(payload) unless @persisted_queries && (document = payload["query"])
+
+      persisted = { "version" => 1, "sha256Hash" => Digest::SHA256.hexdigest(document) }
+      named = payload.merge("extensions" => { "persistedQuery" => persisted })
+      return yield(named) if form(payload) # a file can be read only once
+
+      response = yield(named.except("query"))
+      case response["errors"]&.first&.fetch("message")
+      when "PersistedQueryNotFound" then yield(named)
+      when "PersistedQueryNotSupported"
+        @persisted_queries = false
+        yield(payload)
+      else response
+      end
     end
 
     # The fields of the GraphQL multipart request specification, in order, or nil when there is no file to send.

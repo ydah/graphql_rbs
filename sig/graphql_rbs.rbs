@@ -81,6 +81,8 @@ module GraphqlRbs
   class Client
     HEADERS: Hash[String, String]
     UPLOAD_HEADERS: Hash[String, String]
+    @persisted_queries: bool
+    def initialize: (?persisted_queries: bool) -> void
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def stream: (String document, String operation_name, Hash[String, untyped] variables) { (Hash[String, untyped]) -> void } -> void
 
@@ -88,6 +90,7 @@ module GraphqlRbs
 
     def interruptible: (String operation_name, ^(Hash[String, untyped]) -> void receiver) { (^(Hash[String, untyped]) -> void) -> void } -> void
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+    def exchange: (Hash[String, untyped] payload) { (Hash[String, untyped]) -> Hash[String, untyped] } -> Hash[String, untyped]
     def form: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
     def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
     def parse: (Integer status, String body, ?Hash[String, String] headers) -> Hash[String, untyped]
@@ -96,10 +99,11 @@ module GraphqlRbs
 
   class Faraday < Client
     @connection: untyped
-    def initialize: (untyped connection) -> void
+    def initialize: (untyped connection, ?persisted_queries: bool) -> void
 
     private
 
+    def send_payload: (Hash[String, untyped] payload) -> Hash[String, untyped]
     def post_form: (Hash[String, String | Upload] form) -> untyped
   end
 
@@ -127,12 +131,12 @@ module GraphqlRbs
     @idle: Array[untyped]
     @idle_pid: Integer
     @lock: Mutex
-    def initialize: (String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String], ?timeout: Numeric, ?keep_alive: Numeric?) -> void
+    def initialize: (String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String], ?timeout: Numeric, ?keep_alive: Numeric?, ?persisted_queries: bool) -> void
 
     private
 
     # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
-    def build_request: (String document, String operation_name, Hash[String, untyped] variables) -> untyped
+    def build_request: (Hash[String, untyped] payload) -> untyped
     def write_body: (untyped request, Hash[String, untyped] payload) -> void
     def event_stream?: (untyped response) -> bool
     def read_stream: (untyped response, String operation_name) { (Hash[String, untyped]) -> void } -> void

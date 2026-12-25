@@ -38,6 +38,53 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  describe "persisted_queries" do
+    document = "query Q { a }"
+    hash = Digest::SHA256.hexdigest(document)
+    ok = ["200 OK", '{"data":{"a":1}}']
+    apollo = { "persistedQuery" => { "version" => 1, "sha256Hash" => hash } }
+    plain = { "query" => document, "operationName" => "Q", "variables" => { "x" => 1 } }
+    named = plain.merge("extensions" => apollo)
+    error = ->(message) { ["400 Bad Request", JSON.generate({ errors: [{ message: message }] })] }
+
+    # Returns the bodies of the requests that so many calls made.
+    def sent(*responses, calls: 1, document: "query Q { a }")
+      serve(*responses) do |url, requests|
+        client = described_class.new(url, persisted_queries: true)
+        answers = Array.new(calls) { client.post(document, "Q", { "x" => 1 }) }
+        yield answers if block_given?
+        return requests.map { |_, body| JSON.parse(body) }
+      end
+    end
+
+    it "sends the hash, and the document to a server that does not know it" do
+      bodies = sent(error["PersistedQueryNotFound"], ok, ok, calls: 2) do |answers|
+        expect(answers).to eq([{ "data" => { "a" => 1 } }] * 2)
+      end
+      expect(bodies).to eq([named.except("query"), named, named.except("query")])
+    end
+
+    it "stops for a server that does not support it" do
+      expect(sent(error["PersistedQueryNotSupported"], ok, ok, calls: 2)).to eq([named.except("query"), plain, plain])
+    end
+
+    it "does not send an operation again that has other errors" do
+      expect(sent(error["x"]) { |answers| expect(answers).to eq([{ "errors" => [{ "message" => "x" }] }]) })
+        .to eq([named.except("query")])
+      unknown = error["PersistedQueryNotFound"]
+      expect(sent(unknown, unknown)).to eq([named.except("query"), named])
+    end
+
+    it "sends a file once, with the document" do
+      serve(ok) do |url, requests|
+        file = GraphqlRbs::Upload.new(StringIO.new("content"), filename: "a.txt")
+        described_class.new(url, persisted_queries: true).post(document, "Q", { "file" => file })
+        expect(requests.size).to eq(1)
+        expect(requests.first.last).to include(JSON.generate("extensions" => apollo)[1..-2], "query Q { a }", "content")
+      end
+    end
+  end
+
   it "takes headers that never change as a Hash" do
     serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
       described_class.new(url, headers: { "Authorization" => "Bearer t" }).post("{ a }", "Q", {})

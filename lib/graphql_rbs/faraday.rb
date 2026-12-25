@@ -5,15 +5,21 @@ module GraphqlRbs
   # Sends operations through a Faraday connection, whose URL is the endpoint. The connection's middleware and adapter
   # take care of headers, retries, timeouts and connection reuse.
   class Faraday < Client
-    #: (untyped connection) -> void
-    def initialize(connection)
-      super()
+    #: (untyped connection, ?persisted_queries: bool) -> void
+    def initialize(connection, persisted_queries: false)
+      super(persisted_queries: persisted_queries)
       @connection = connection
     end
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
-      payload = payload(document, operation_name, variables)
+      exchange(payload(document, operation_name, variables)) { |payload| send_payload(payload) }
+    end
+
+    private
+
+    #: (Hash[String, untyped] payload) -> Hash[String, untyped]
+    def send_payload(payload)
       form = form(payload)
       response = form ? post_form(form) : @connection.post(nil, JSON.generate(payload), HEADERS)
       # The connection's own middleware may have parsed the body.
@@ -21,8 +27,6 @@ module GraphqlRbs
       headers = response.headers.to_h { |name, value| [name.downcase, value.to_s] }
       parse(response.status, body.is_a?(String) ? body : JSON.generate(body), headers)
     end
-
-    private
 
     #: (Hash[String, String | Upload] form) -> untyped
     def post_form(form)

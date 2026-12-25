@@ -1,12 +1,29 @@
 scalar DateTime
 
-enum Role { ADMIN MEMBER }
+"""
+What a user may do.
+
+@abstract
+  @final is not an annotation here, nor is #{this} code.
+"""
+enum Role {
+  "May do everything"
+  ADMIN
+  MEMBER
+}
 
 interface Node { id: ID! }
 
 type User implements Node {
+  "typed: false"
   id: ID!
+  """
+  : Integer
+  -> Integer
+  =begin
+  """
   name: String!
+  "@override"
   role: Role!
   joinedAt: DateTime
 }

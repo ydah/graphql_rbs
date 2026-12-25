@@ -104,20 +104,21 @@ module GraphqlRbs
       end
 
       def enum(node)
-        ["class #{short(node.const)} < GraphqlRbs::Enum",
-         *body([node.values.map { |name, _| constant(name, node.const) },
+        [*node.doc, "class #{short(node.const)} < GraphqlRbs::Enum",
+         *body([node.values.flat_map { |name, _, doc| [*doc, constant(name, node.const)] },
                 reader("self.values", "Array[#{node.const}]"),
                 method("self.decode", [["raw", "String", ""]], "returns(#{node.const})")]), "end"]
       end
 
       def input(node)
-        ["class #{short(node.const)} < GraphqlRbs::Object",
-         *body([*node.fields.map { |f| reader(f.name, IR.input_rbs(f)) }, constructor(arguments(node.fields)),
+        [*node.doc, "class #{short(node.const)} < GraphqlRbs::Object",
+         *body([*node.fields.map { |f| [*f.doc, *reader(f.name, IR.input_rbs(f))] },
+                constructor(arguments(node.fields)),
                 reader("to_graphql", "Hash[String, untyped]")]), "end"]
       end
 
       def fragment(node)
-        readers = node.fields.map { |f| reader(f.name, IR.rbs(f.type), modifier: "abstract") }
+        readers = node.fields.map { |f| [*f.doc, *reader(f.name, IR.rbs(f.type), modifier: "abstract")] }
         ["module #{short(node.const)}",
          *body([["extend T::Helpers", "interface!"], *includes(node), *node.children.map { |c| fragment(c) },
                 *readers]), "end"]
@@ -143,7 +144,9 @@ module GraphqlRbs
       def child(node) = node.is_a?(IR::Union) ? union(node) : klass(node)
 
       def klass(node)
-        readers = node.fields.map { |f| reader(f.name, IR.rbs(f.type), modifier: ("override" if f.override)) }
+        readers = node.fields.map do |f|
+          [*f.doc, *reader(f.name, IR.rbs(f.type), modifier: ("override" if f.override))]
+        end
         ["class #{short(node.const)} < GraphqlRbs::Object",
          *body([*includes(node), *node.children.map { |c| child(c) }, *readers, constructor(keywords(node.fields)),
                 from_h(node.const)]), "end"]

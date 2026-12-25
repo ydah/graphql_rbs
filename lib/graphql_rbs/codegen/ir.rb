@@ -13,19 +13,30 @@ module GraphqlRbs
 
       # override: an included fragment module declares the same reader (abstract). A class implements it; a fragment
       # module sets this only when it narrows the type.
-      Field = Data.define(:key, :name, :type, :override)
+      # doc: the schema's description as comment lines, here and below.
+      Field = Data.define(:key, :name, :type, :override, :doc)
       Klass = Data.define(:const, :fields, :includes, :children)
       # variants: [[typename, Klass]]; fallback: the class for possible types with nothing type-specific selected.
       Union = Data.define(:const, :variants, :fallback)
       FragmentModule = Data.define(:const, :fields, :includes, :children)
-      Enum = Data.define(:const, :values)
-      Argument = Data.define(:key, :name, :type, :optional)
-      InputObject = Data.define(:const, :fields, :one_of)
+      # values: [[constant, GraphQL name, doc]]
+      Enum = Data.define(:const, :values, :doc)
+      Argument = Data.define(:key, :name, :type, :optional, :doc) do
+        def initialize(key:, name:, type:, optional:, doc: []) = super
+      end
+      InputObject = Data.define(:const, :fields, :one_of, :doc)
       # document is the exact value of the generated DOCUMENT constant, which always ends with one newline.
       Operation = Data.define(:const, :name, :type, :file, :source, :document, :variables, :data, :children) do
         def subscription? = type == "subscription"
       end
       Program = Data.define(:types, :fragments, :operations)
+
+      # Sorbet takes a comment line that starts with @ for an annotation, such as @abstract.
+      def self.doc(member)
+        member.description.to_s.strip.split(/\R/).map do |line|
+          "# #{line.gsub(/[[:cntrl:]]/, " ").sub(/\A\s*@/) { |start| start.sub("@", "\\@") }}".rstrip
+        end
+      end
 
       def self.rbs(type)
         case type
@@ -264,7 +275,8 @@ module GraphqlRbs
                  end
           type = wrap(definition.type) { leaf }
           type = Nullable.new(type) if contributions.all?(&:conditional?) && !type.is_a?(Nullable)
-          Field.new(key:, name: @naming.method_name(key, where), type:, override: false)
+          doc = name == "__typename" ? [] : IR.doc(definition)
+          Field.new(key:, name: @naming.method_name(key, where), type:, override: false, doc:)
         end
 
         def composite(const, type, key, contributions, module_children)
@@ -368,7 +380,7 @@ module GraphqlRbs
           unless @types.key?(type.graphql_name)
             @types[type.graphql_name] = nil
             fields = input_fields(type, const)
-            @types[type.graphql_name] = InputObject.new(const:, fields:, one_of: type.one_of?)
+            @types[type.graphql_name] = InputObject.new(const:, fields:, one_of: type.one_of?, doc: IR.doc(type))
           end
           Named.new(kind: :input, const:, rbs: const)
         end
@@ -379,7 +391,7 @@ module GraphqlRbs
             name = @naming.method_name(arg.graphql_name, "#{const}##{arg.graphql_name}")
             optional = field_type.is_a?(Nullable) || arg.default_value?
             field_type = field_type.of if type.one_of? # takes no null
-            Argument.new(key: arg.graphql_name, name:, type: field_type, optional:)
+            Argument.new(key: arg.graphql_name, name:, type: field_type, optional:, doc: IR.doc(arg))
           end
           @naming.unique!(fields.map(&:name), const)
           required_first(fields)
@@ -387,7 +399,11 @@ module GraphqlRbs
 
         def enum(type)
           const = const_in("#{namespace}::Types", type.graphql_name)
-          @types[type.graphql_name] ||= Enum.new(const:, values: @naming.enum_constants(type.values.keys, const))
+          @types[type.graphql_name] ||= begin
+            constants = @naming.enum_constants(type.values.keys, const)
+            values = constants.map { |name, value| [name, value, IR.doc(type.values.fetch(value))] }
+            Enum.new(const:, values:, doc: IR.doc(type))
+          end
           const
         end
 

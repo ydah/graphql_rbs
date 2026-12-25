@@ -23,6 +23,7 @@
 - `GraphqlRbs.pages` loads every page of a connection
 - `values` of a generated enum lists its values in the order of the schema
 - `stub` of `GraphqlRbs::Testing::StubClient` takes a block that answers by the variables
+- The descriptions in the schema become comments of the generated attributes, enums and input objects
 
 ### Changed
 

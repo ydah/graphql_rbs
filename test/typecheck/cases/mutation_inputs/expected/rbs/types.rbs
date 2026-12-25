@@ -17,13 +17,16 @@ module Todo
     end
 
     class Priority < GraphqlRbs::Enum
+      # Can wait
       LOW: Todo::Types::Priority
       HIGH: Todo::Types::Priority
       def self.values: () -> Array[Todo::Types::Priority]
       def self.decode: (String raw) -> Todo::Types::Priority
     end
 
+    # A task to create
     class TaskInput < GraphqlRbs::Object
+      # Shown in the list
       attr_reader title: String
       attr_reader note: (String | GraphqlRbs::Null)?
       attr_reader due: (Time | GraphqlRbs::Null)?

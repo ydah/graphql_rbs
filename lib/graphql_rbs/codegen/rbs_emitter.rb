@@ -38,15 +38,15 @@ module GraphqlRbs
 
       def type(node)
         if node.is_a?(IR::Enum)
-          return ["class #{short(node.const)} < GraphqlRbs::Enum",
-                  *indent([*node.values.map { |c, _| "#{c}: #{node.const}" },
+          return [*node.doc, "class #{short(node.const)} < GraphqlRbs::Enum",
+                  *indent([*node.values.flat_map { |c, _, doc| [*doc, "#{c}: #{node.const}"] },
                            "def self.values: () -> Array[#{node.const}]",
                            "def self.decode: (String raw) -> #{node.const}"]), "end"]
         end
 
         sig = node.fields.map { |f| "#{"?" if f.optional}#{f.name}: #{IR.input_rbs(f)}" }.join(", ")
-        ["class #{short(node.const)} < GraphqlRbs::Object",
-         *indent([*node.fields.map { |f| "attr_reader #{f.name}: #{IR.input_rbs(f)}" },
+        [*node.doc, "class #{short(node.const)} < GraphqlRbs::Object",
+         *indent([*node.fields.flat_map { |f| [*f.doc, "attr_reader #{f.name}: #{IR.input_rbs(f)}"] },
                   "def initialize: (#{sig}) -> void", "def to_graphql: () -> Hash[String, untyped]"]), "end"]
       end
 
@@ -55,7 +55,8 @@ module GraphqlRbs
       def fragment(node)
         ["module #{short(node.const)}",
          *members(node.children.map { |c| fragment(c) },
-                  [*includes(node), *node.fields.map { |f| "def #{f.name}: () -> #{IR.rbs(f.type)}" }]), "end"]
+                  [*includes(node),
+                   *node.fields.flat_map { |f| [*f.doc, "def #{f.name}: () -> #{IR.rbs(f.type)}"] }]), "end"]
       end
 
       def includes(node) = node.includes.map { |c| "include #{c}" }
@@ -81,7 +82,7 @@ module GraphqlRbs
         init = node.fields.map { |f| "#{f.name}: #{IR.rbs(f.type)}" }.join(", ")
         ["class #{short(node.const)} < GraphqlRbs::Object",
          *members(node.children.map { |c| child(c) },
-                  [*includes(node), *node.fields.map { |f| "attr_reader #{f.name}: #{IR.rbs(f.type)}" },
+                  [*includes(node), *node.fields.flat_map { |f| [*f.doc, "attr_reader #{f.name}: #{IR.rbs(f.type)}"] },
                    "def initialize: (#{init}) -> void", "def self.from_h: #{FROM_H} -> #{node.const}"]), "end"]
       end
 

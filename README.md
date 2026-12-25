@@ -141,6 +141,7 @@ The generated code follows these rules:
 - Each operation becomes a class with `execute`. Its variables become keyword arguments.
 - `result.data` may be nil, and `result.errors` holds the GraphQL errors. `data!` raises `GraphqlRbs::ResponseError` when there are errors or no data.
 - A union or interface selection becomes one class per concrete type you selected fields on, plus `Other` for any remaining types.
+- The schema's descriptions of fields, enum values, enums and input objects become comments in the Ruby, RBS and RBI files, where editors look for them. `check` therefore also reports a description that changed in the schema.
 - Enums are classes with constants. A value added on the server after generation decodes to an instance with `unknown?` true, unless you set `enum_unknown: raise`.
 - A named fragment becomes a module under `<namespace>::Fragments`, so methods can accept any object that selected it:
 

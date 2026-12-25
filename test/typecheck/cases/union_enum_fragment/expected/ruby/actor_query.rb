@@ -34,14 +34,19 @@ module GitHubClient
       class User < GraphqlRbs::Object
         include GitHubClient::Fragments::UserFields
 
+        # typed: false
         # @override
         #: String
         attr_reader :id
 
+        # : Integer
+        # -> Integer
+        # =begin
         # @override
         #: String
         attr_reader :name
 
+        # \@override
         #: GitHubClient::Types::Role
         attr_reader :role
 
@@ -72,10 +77,14 @@ module GitHubClient
         class Owner < GraphqlRbs::Object
           include GitHubClient::Fragments::UserFields
 
+          # typed: false
           # @override
           #: String
           attr_reader :id
 
+          # : Integer
+          # -> Integer
+          # =begin
           # @override
           #: String
           attr_reader :name

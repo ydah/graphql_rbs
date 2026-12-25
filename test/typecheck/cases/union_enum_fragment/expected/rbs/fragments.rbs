@@ -3,7 +3,11 @@
 module GitHubClient
   module Fragments
     module UserFields
+      # typed: false
       def id: () -> String
+      # : Integer
+      # -> Integer
+      # =begin
       def name: () -> String
     end
   end

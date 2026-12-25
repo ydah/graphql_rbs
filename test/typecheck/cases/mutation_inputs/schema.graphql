@@ -2,6 +2,7 @@ scalar DateTime
 scalar Upload
 
 enum Priority {
+  "Can wait"
   LOW
   HIGH
 }
@@ -16,7 +17,9 @@ input AssigneeInput @oneOf {
   team_id: ID
 }
 
+"A task to create"
 input TaskInput {
+  "Shown in the list"
   title: String!
   note: String
   due: DateTime

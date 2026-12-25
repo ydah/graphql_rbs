@@ -7,9 +7,13 @@ module GitHubClient
       extend T::Helpers
       interface!
 
+      # typed: false
       sig { abstract.returns(String) }
       def id; end
 
+      # : Integer
+      # -> Integer
+      # =begin
       sig { abstract.returns(String) }
       def name; end
     end

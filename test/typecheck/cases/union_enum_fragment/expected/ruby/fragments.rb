@@ -6,10 +6,14 @@ module GitHubClient
   module Fragments
     # @interface
     module UserFields
+      # typed: false
       # @abstract
       #: -> String
       def id = super
 
+      # : Integer
+      # -> Integer
+      # =begin
       # @abstract
       #: -> String
       def name = super

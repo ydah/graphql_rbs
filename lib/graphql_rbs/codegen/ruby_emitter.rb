@@ -64,11 +64,11 @@ module GraphqlRbs
                   else
                     "else new(raw, unknown: true)"
                   end
-        constants = node.values.map { |c, v| "#{c} = new(#{v.inspect}) #: #{node.const}" }
+        constants = node.values.flat_map { |c, v, doc| [*doc, "#{c} = new(#{v.inspect}) #: #{node.const}"] }
         decode = ["#: (String raw) -> #{node.const}", "def self.decode(raw)", "  case raw",
                   *node.values.map { |c, v| "  when #{v.inspect} then #{c}" }, "  #{unknown}", "  end", "end"]
         values = ["#: -> Array[#{node.const}]", "def self.values = [#{node.values.map(&:first).join(", ")}]"]
-        ["class #{short(node.const)} < GraphqlRbs::Enum", *body([constants, values, decode]), "end"]
+        [*node.doc, "class #{short(node.const)} < GraphqlRbs::Enum", *body([constants, values, decode]), "end"]
       end
 
       def input(node)
@@ -76,10 +76,13 @@ module GraphqlRbs
         params = node.fields.map { |f| "#{f.name}:#{" nil" if f.optional}" }.join(", ")
         init = ["#: (#{sig}) -> void", "def initialize(#{params})", *(one_of(node) if node.one_of),
                 *node.fields.map { |f| "  @#{f.name} = #{f.name}" }, "  freeze", "end"]
-        to_graphql = ["#: -> Hash[String, untyped]", "def to_graphql",
-                      "  GraphqlRbs.variables(#{variables_hash(node.fields, "@")})", "end"]
-        attrs = node.fields.map { |f| ["#: #{IR.input_rbs(f)}", "attr_reader :#{f.name}"] }
-        ["class #{short(node.const)} < GraphqlRbs::Object", *body([*attrs, init, to_graphql]), "end"]
+        attrs = node.fields.map { |f| [*f.doc, "#: #{IR.input_rbs(f)}", "attr_reader :#{f.name}"] }
+        [*node.doc, "class #{short(node.const)} < GraphqlRbs::Object", *body([*attrs, init, to_graphql(node)]), "end"]
+      end
+
+      def to_graphql(node)
+        ["#: -> Hash[String, untyped]", "def to_graphql",
+         "  GraphqlRbs.variables(#{variables_hash(node.fields, "@")})", "end"]
       end
 
       def one_of(node)
@@ -108,7 +111,7 @@ module GraphqlRbs
 
       def fragment(node)
         methods = node.fields.map do |f|
-          ["# @abstract", "#: -> #{IR.rbs(f.type)}", "def #{f.name} = super#{" # steep:ignore" if f.override}"]
+          [*f.doc, "# @abstract", "#: -> #{IR.rbs(f.type)}", "def #{f.name} = super#{" # steep:ignore" if f.override}"]
         end
         ["# @interface", "module #{short(node.const)}", *body([*includes(node), *node.children.map { |c| fragment(c) },
                                                                *methods]), "end"]
@@ -129,7 +132,7 @@ module GraphqlRbs
 
       def klass(node)
         attrs = node.fields.map do |f|
-          [*("# @override" if f.override), "#: #{IR.rbs(f.type)}", "attr_reader :#{f.name}"]
+          [*f.doc, *("# @override" if f.override), "#: #{IR.rbs(f.type)}", "attr_reader :#{f.name}"]
         end
         ["class #{short(node.const)} < GraphqlRbs::Object",
          *body([*includes(node), *node.children.map { |c| child(c) }, *attrs, constructor(node.fields), from_h(node)]),

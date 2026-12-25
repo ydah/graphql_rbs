@@ -4,7 +4,12 @@
 
 module GitHubClient
   module Types
+    # What a user may do.
+    #
+    # \@abstract
+    #   \@final is not an annotation here, nor is #{this} code.
     class Role < GraphqlRbs::Enum
+      # May do everything
       ADMIN = new("ADMIN") #: GitHubClient::Types::Role
       MEMBER = new("MEMBER") #: GitHubClient::Types::Role
 

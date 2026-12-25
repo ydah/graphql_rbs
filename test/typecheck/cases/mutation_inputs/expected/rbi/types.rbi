@@ -32,6 +32,7 @@ module Todo
     end
 
     class Priority < GraphqlRbs::Enum
+      # Can wait
       LOW = T.let(T.unsafe(nil), Todo::Types::Priority)
       HIGH = T.let(T.unsafe(nil), Todo::Types::Priority)
 
@@ -42,7 +43,9 @@ module Todo
       def self.decode(raw); end
     end
 
+    # A task to create
     class TaskInput < GraphqlRbs::Object
+      # Shown in the list
       sig { returns(String) }
       def title; end
 

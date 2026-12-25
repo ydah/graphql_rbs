@@ -16,7 +16,7 @@ module GraphqlRbs
       end
 
       def emit(program)
-        @enums = program.types.grep(IR::Enum).to_h { |enum| [enum.const, enum.values.first.last] }
+        @enums = program.types.grep(IR::Enum).to_h { |enum| [enum.const, enum.values.first[1]] }
         operations = program.operations.flat_map do |op|
           nodes = op.children.to_h { |child| [child.const, child] }
           lines = render(object(op.data, nodes))

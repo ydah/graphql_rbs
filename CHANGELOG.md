@@ -24,6 +24,7 @@
 - `values` of a generated enum lists its values in the order of the schema
 - `stub` of `GraphqlRbs::Testing::StubClient` takes a block that answers by the variables
 - The descriptions in the schema become comments of the generated attributes, enums and input objects
+- `headers:` of `GraphqlRbs::HTTP` and `GraphqlRbs::WebSocket`, and `connection_params:`, take a Hash as well as a proc
 
 ### Changed
 
@@ -36,6 +37,7 @@
 
 ### Fixed
 
+- `graphql-rbs --help` shows the commands, and `graphql-rbs --version` the version. They showed only the options, and an error
 - `graphql-rbs` names what is wrong with a schema: the line of a directive that is not defined, such as `@key`, or of a field without a type, and a JSON file that holds errors instead of a schema. It printed a backtrace
 - `graphql-rbs` warns about a scalar in the config that the schema does not have, such as a misspelled one, and refuses `-H` without a value. It ignored both
 - A response such as `{"errors":"Invalid API key"}` or `{"data":[]}`, which is not a GraphQL response, raises `GraphqlRbs::HTTPError` with its status and body. It raised a `NoMethodError`, a `KeyError` or a `TypeError`

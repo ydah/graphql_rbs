@@ -38,6 +38,13 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "takes headers that never change as a Hash" do
+    serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
+      described_class.new(url, headers: { "Authorization" => "Bearer t" }).post("{ a }", "Q", {})
+      expect(requests.first.first).to match(/^authorization: Bearer t\r$/i)
+    end
+  end
+
   it "sends the payload a subclass builds" do
     persisted = Class.new(described_class) do
       private

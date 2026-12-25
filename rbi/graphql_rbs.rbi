@@ -190,7 +190,7 @@ module GraphqlRbs
     sig do
       params(
         url: T.any(String, URI::Generic),
-        headers: T.proc.returns(T::Hash[String, String]),
+        headers: T.any(T::Hash[String, String], T.proc.returns(T::Hash[String, String])),
         timeout: Numeric,
         keep_alive: T.nilable(Numeric)
       ).void
@@ -204,8 +204,8 @@ module GraphqlRbs
     sig do
       params(
         url: T.any(String, URI::Generic),
-        headers: T.proc.returns(T::Hash[String, String]),
-        connection_params: T.proc.returns(T.nilable(T::Hash[String, T.untyped])),
+        headers: T.any(T::Hash[String, String], T.proc.returns(T::Hash[String, String])),
+        connection_params: T.any(T::Hash[String, T.untyped], T.proc.returns(T.nilable(T::Hash[String, T.untyped]))),
         timeout: Numeric
       ).void
     end

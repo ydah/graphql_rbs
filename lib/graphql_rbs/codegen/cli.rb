@@ -38,10 +38,11 @@ module GraphqlRbs
       private
 
       def parser(options)
-        OptionParser.new do |o|
-          o.on("-c", "--config PATH") { |v| options[:config] = v }
-          o.on("-o", "--output PATH") { |v| options[:output] = v }
-          o.on("-H", "--header HEADER") do |v|
+        OptionParser.new(USAGE) do |o|
+          o.version = VERSION
+          o.on("-c", "--config PATH", "The config file, graphql_rbs.yml by default") { |v| options[:config] = v }
+          o.on("-o", "--output PATH", "The schema file, by default that of the config") { |v| options[:output] = v }
+          o.on("-H", "--header HEADER", "A header of the request for the schema") do |v|
             name, value = v.split(":", 2)
             raise OptionParser::InvalidArgument, "expected \"Name: value\"" unless value
 

@@ -55,11 +55,11 @@ RSpec.describe GraphqlRbs::HTTP do
     image = GraphqlRbs::Upload.new(StringIO.new("\x89PNG\r\n".b), filename: "é.png")
     variables = { "file" => file, "input" => { "files" => [image, nil, file], "name" => "n" } }
     serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
-      client = described_class.new(url, headers: -> { { "Apollo-Require-Preflight" => "true" } })
+      client = described_class.new(url, headers: -> { { "Apollo-Require-Preflight" => "mine" } })
       expect(client.post("{ a }", "Q", variables)).to eq({ "data" => { "a" => 1 } })
 
       head, body = requests.first
-      expect(head).to match(/^apollo-require-preflight: true\r$/i)
+      expect(head).to match(/^apollo-require-preflight: mine\r$/i).and match(/^graphql-require-preflight: true\r$/i)
       boundary = head[%r{^content-type: multipart/form-data; boundary=(.*)\r$}i, 1].delete('"')
       parts = body.split("--#{boundary}")[1..-2].map { |part| part.delete_prefix("\r\n").split("\r\n\r\n", 2) }
       expect(parts.map { |part_head, _| part_head.b[/name="(\w+)"/, 1] }).to eq(%w[operations map 0 1])

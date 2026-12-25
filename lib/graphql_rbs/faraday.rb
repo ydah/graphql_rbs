@@ -38,7 +38,7 @@ module GraphqlRbs
         filename = value.filename.gsub(/["\r\n]/, '"' => "%22", "\r" => "%0D", "\n" => "%0A")
         ::Faraday::Multipart::FilePart.new(value.io, value.content_type, filename)
       end
-      @connection.post(nil, body, HEADERS.merge("Content-Type" => "multipart/form-data"))
+      @connection.post(nil, body, HEADERS.merge(UPLOAD_HEADERS, "Content-Type" => "multipart/form-data"))
     end
   end
 end

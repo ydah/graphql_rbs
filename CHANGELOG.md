@@ -23,6 +23,7 @@
 
 ### Changed
 
+- File uploads have the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`. Servers such as graphql-transport and Apollo Server refused them
 - Decoding a response is about twice as fast: error paths are built only when decoding fails. `from_h` no longer takes a path argument
 - `GraphqlRbs::Scalars::ISO8601Time` decodes a time in UTC without 13 temporary objects. A response of 100 issues with one time each decodes in about 30% less time
 - `==`, `hash` and pattern matching on generated objects no longer build a hash of every attribute

@@ -64,6 +64,7 @@ module GraphqlRbs
       form = form(payload)
       return request.body = JSON.generate(payload) unless form
 
+      UPLOAD_HEADERS.each { |name, value| request[name] ||= value }
       parts = form.map do |name, value|
         next [name, value] unless value.is_a?(Upload)
 

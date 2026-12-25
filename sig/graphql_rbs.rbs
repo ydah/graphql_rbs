@@ -78,6 +78,7 @@ module GraphqlRbs
 
   class Client
     HEADERS: Hash[String, String]
+    UPLOAD_HEADERS: Hash[String, String]
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def stream: (String document, String operation_name, Hash[String, untyped] variables) { (Hash[String, untyped]) -> void } -> void
 

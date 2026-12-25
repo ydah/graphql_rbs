@@ -232,6 +232,18 @@ RSpec.describe GraphqlRbs::Codegen do
     Object.const_get(namespace)
   end
 
+  it "takes names that are an underscore, or start with one before a digit" do
+    text = "query _q($_1: _E) { _1: user(id: 1) { id } _: node(id: 1) { id } x(a: $_1) }\n"
+    config = project(@dir, { "q.graphql" => text }, "#{schema}enum _E { _1 on }\nextend type Query { x(a: _E): Int }\n")
+    warnings = %w[Api::T_q::Data#_1 Api::T_q.execute].map do |place|
+      "warning: #{place}: _1 is reserved in Ruby; generated as _1_\n"
+    end
+    expect(cli("generate", "-c", config)).to eq([0, "", warnings.join])
+    code = Dir[File.join(@dir, "gen/*.rb")].map { |path| File.read(path) }.join
+    expect(code).to match(/class T_E .*V_1 = new\("_1"\).*ON = new\("on"\)/m)
+    expect(code).to match(/module T_q.*class T1 .*class T /m)
+  end
+
   it "sends the operation's own name when the class name differs" do
     api = load_generated({ "q.graphql" => "query getUser { user(id: 1) { id } }\n" })
     expect(api::GetUser::OPERATION_NAME).to eq("getUser")
@@ -288,6 +300,15 @@ RSpec.describe GraphqlRbs::Codegen do
                                     "fragment F on User { best @include(if: $x) { name } }\n" }
       message = error_for(operations, "type Query { user: User }\ntype User { id: ID! name: String! best: User }\n")
       expect(message).to start_with("ops/q.graphql:2:22: best is under @include or @skip in a fragment")
+    end
+
+    it "takes objects under different conditions when they are all in one fragment, or none is" do
+      types = "type Query { user: User }\ntype User { id: ID! name: String! best: User }\n"
+      [
+        "query Q($x: Boolean!, $y: Boolean!) { user { ...F } }\n" \
+        "fragment F on User { best @include(if: $x) { name } best @skip(if: $y) { id } }\n",
+        "query Q($x: Boolean!) { user { ...F best @include(if: $x) { id } } }\nfragment F on User { best { name } }\n"
+      ].each { |text| expect(error_for({ "q.graphql" => text }, types)).to be_nil }
     end
 
     it "rejects two response keys that map to the same Ruby name" do

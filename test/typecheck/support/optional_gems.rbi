@@ -7,6 +7,10 @@ module WebSocket
 end
 
 module Faraday
+  class ConnectionFailed < StandardError; end
+  class SSLError < StandardError; end
+  class TimeoutError < StandardError; end
+
   module Multipart
     class Middleware; end
 

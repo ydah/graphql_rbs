@@ -82,6 +82,20 @@ RSpec.describe GraphqlRbs::Faraday do
     expect(JSON.parse(@requests.first.body)).to include("query" => "{ a }")
   end
 
+  it "raises ConnectionError when the network fails, which the middleware sees as Faraday's error" do
+    [Faraday::ConnectionFailed, Faraday::TimeoutError, Faraday::SSLError].each do |error|
+      seen = []
+      watcher = Class.new(Faraday::Middleware) { define_method(:on_error) { |e| seen << e.class } }
+      connection = Faraday.new("https://api.example/") do |builder|
+        builder.use(watcher)
+        builder.adapter(:test) { |stub| stub.post("/") { raise error, "no" } }
+      end
+      expect { described_class.new(connection).post("{ a }", "Q", {}) }
+        .to raise_error(GraphqlRbs::ConnectionError, "no") { |e| expect(e.cause).to be_a(error) }
+      expect(seen).to eq([error])
+    end
+  end
+
   it "returns a GraphQL body whatever the status is, and raises HTTPError for any other body" do
     expect(client(400, '{"errors":[{"message":"bad"}]}').post("{ a }", "Q", {}))
       .to eq({ "errors" => [{ "message" => "bad" }] })

@@ -113,6 +113,7 @@ module GraphqlRbs
 
     def send_payload: (Hash[String, untyped] payload) -> Hash[String, untyped]
     def post_form: (Hash[String, String | Upload] form) -> untyped
+    def request: (untyped body, Hash[String, String] headers) -> untyped
   end
 
   class EventStream

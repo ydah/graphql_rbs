@@ -207,7 +207,7 @@ connection = Faraday.new("https://api.github.com/graphql") { |f| f.request(:auth
 client = GraphqlRbs::Faraday.new(connection)
 ```
 
-A network that fails then raises Faraday's own errors, such as `Faraday::ConnectionFailed`. faraday-retry does not retry a `POST` unless its `methods:` option includes `:post`, and then it also sends mutations again.
+The middleware sees Faraday's own errors, such as `Faraday::ConnectionFailed`, and your code gets a `GraphqlRbs::ConnectionError` with that error as its `cause`. Leave out `response :raise_error`: it raises Faraday's errors for a status that `HTTPError` stands for, and also when the body holds GraphQL errors. faraday-retry does not retry a `POST` unless its `methods:` option includes `:post`, and then it also sends mutations again.
 
 For any other transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
 

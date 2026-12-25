@@ -278,7 +278,7 @@ GraphQL では、変数を省くことと、null を明示して送ることは�
 | `GraphqlRbs::Object` | 生成クラスの基底。`to_h`、`==`、`deconstruct_keys` を持つ。インスタンスは凍結する |
 | `GraphqlRbs::Client` | 送信の境界。`post(document, operation_name, variables)` で応答の Hash を返す |
 | `GraphqlRbs::HTTP` | Net::HTTP で送る既定の実装。エンドポイント、ヘッダーを返す Proc、タイムアウトを受け取る。再試行はしない。`keep_alive:` に秒数を渡すと、接続を再利用する |
-| `GraphqlRbs::Faraday` | Faraday の接続を受け取って送る実装。接続の URL をエンドポイントとする。ヘッダー、再試行、タイムアウトは接続側に任せる。Faraday の定数を参照しないので、runtime の依存には加えない |
+| `GraphqlRbs::Faraday` | Faraday の接続を受け取って送る実装。接続の URL をエンドポイントとする。ヘッダー、再試行、タイムアウトは接続側に任せる。Faraday の定数は、渡された接続を使うときにだけ参照するので、runtime の依存には加えない |
 | エラーのクラス | `ResponseError`、`HTTPError`、`DecodeError`、`UnknownTypename` |
 | `GraphqlRbs::Scalars` | 同梱のコーデック |
 | `GraphqlRbs::NULL` | 明示の null を表す番兵 |

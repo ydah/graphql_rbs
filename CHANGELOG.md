@@ -36,6 +36,7 @@
 ### Fixed
 
 - A response such as `{"errors":"Invalid API key"}` or `{"data":[]}`, which is not a GraphQL response, raises `GraphqlRbs::HTTPError` with its status and body. It raised a `NoMethodError`, a `KeyError` or a `TypeError`
+- `GraphqlRbs::WebSocket` raises `StreamInterrupted` for a message that is not one of the protocol. It raised a `NoMethodError`, a `TypeError` or a `JSON::ParserError`, and an `error` message without errors looked like the end of the subscription
 - The message and the body of `GraphqlRbs::HTTPError` are in UTF-8. They were in binary, so that a log message with an error page in Japanese raised `Encoding::CompatibilityError`
 - A field, an alias or a variable named `_1` to `_9` is generated as `_1_` to `_9_`. Ruby reserves these names, and the generator stopped
 - A misspelled key in the config, such as `enum_unkown: raise`, is an error. It was ignored, and the setting kept its default

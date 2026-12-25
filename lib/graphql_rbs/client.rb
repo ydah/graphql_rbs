@@ -96,7 +96,7 @@ module GraphqlRbs
     # Gateways and REST APIs also answer with data or errors, but in other shapes, such as {"errors":"Not signed in"}.
     #: (untyped json) -> bool
     def graphql?(json)
-      return false unless json.is_a?(Hash) && (json.key?("data") || json.key?("errors"))
+      return false unless json.is_a?(Hash) && (json.key?("data") || json["errors"])
 
       errors = json["errors"] || []
       return false unless (json["data"] || {}).is_a?(Hash) && errors.is_a?(Array)

@@ -41,7 +41,7 @@ RSpec.describe GraphqlRbs::WebSocket do
         case reply
         when :close then @driver.close("Forbidden", 4403)
         when :drop then return @socket.close
-        else @driver.text(JSON.generate(reply))
+        else @driver.text(reply.is_a?(String) ? reply : JSON.generate(reply))
         end
       end
       @socket.write(@replies.string)
@@ -107,6 +107,14 @@ RSpec.describe GraphqlRbs::WebSocket do
     expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the connection was lost/) { |error|
       expect(error.code).to be_nil
     }
+  end
+
+  it "raises for a message that is not one of the protocol" do
+    ["{oops", "[1]", "{}", { "type" => "next" }, { "type" => "next", "payload" => { "data" => [1] } },
+     { "type" => "error" }, { "type" => "error", "payload" => { "message" => "no" } }].each do |message|
+      client, = serve { |m| m["type"] == "subscribe" ? message : ack }
+      expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the server sent an invalid message: /)
+    end
   end
 
   it "raises when the server stays silent for longer than the timeout" do

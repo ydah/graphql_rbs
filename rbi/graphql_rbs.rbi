@@ -4,7 +4,10 @@ module GraphqlRbs
   VERSION = T.let(T.unsafe(nil), String)
   NULL = T.let(T.unsafe(nil), GraphqlRbs::Null)
 
-  class ResponseError < StandardError
+  class OperationError < StandardError; end
+  class ConnectionError < OperationError; end
+
+  class ResponseError < OperationError
     sig { returns(T::Array[GraphqlRbs::Error]) }
     def errors; end
 
@@ -12,7 +15,7 @@ module GraphqlRbs
     def initialize(errors); end
   end
 
-  class HTTPError < StandardError
+  class HTTPError < OperationError
     sig { returns(Integer) }
     def status; end
 
@@ -26,7 +29,7 @@ module GraphqlRbs
     def initialize(status, body, headers = {}); end
   end
 
-  class StreamInterrupted < StandardError
+  class StreamInterrupted < OperationError
     sig { returns(T.nilable(Integer)) }
     def code; end
 
@@ -34,7 +37,7 @@ module GraphqlRbs
     def initialize(message = nil, code: nil); end
   end
 
-  class DecodeError < StandardError
+  class DecodeError < OperationError
     sig { params(key: T.any(String, Integer), error: StandardError).returns(GraphqlRbs::DecodeError) }
     def self.under(key, error); end
 

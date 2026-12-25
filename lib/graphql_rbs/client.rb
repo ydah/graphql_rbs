@@ -3,6 +3,8 @@
 
 require "digest"
 require "json"
+require "net/http"
+require "zlib"
 
 module GraphqlRbs
   # Subclass it and implement post to send operations another way. The private methods are there for clients that talk
@@ -15,6 +17,12 @@ module GraphqlRbs
     UPLOAD_HEADERS = {
       "GraphQL-Require-Preflight" => "true", "Apollo-Require-Preflight" => "true"
     }.freeze #: Hash[String, String]
+
+    # What the standard library raises for a connection that fails, or that carries something else than HTTP.
+    NETWORK_ERRORS = [
+      IOError, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, Net::ProtocolError,
+      Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error
+    ].freeze #: Array[singleton(StandardError)]
 
     # persisted_queries sends the SHA-256 of a document first, and the document only to a server that does not know it.
     #: (?persisted_queries: bool) -> void
@@ -37,6 +45,13 @@ module GraphqlRbs
 
     private
 
+    #: [T] () { () -> T } -> T
+    def connecting(&)
+      yield
+    rescue *NETWORK_ERRORS => e
+      raise ConnectionError, e.message
+    end
+
     # For stream: raises StreamInterrupted when the connection fails while its block runs. The block gets a proc to call
     # with every response. An error that the caller's own block raises there stays as it is, although Net::HTTP takes an
     # EOFError for the end of the response.
@@ -49,7 +64,7 @@ module GraphqlRbs
         failure = e
         raise
       end)
-    rescue IOError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, StreamInterrupted => e
+    rescue *NETWORK_ERRORS, StreamInterrupted => e
       raise failure if failure
       raise if e.is_a?(StreamInterrupted)
 

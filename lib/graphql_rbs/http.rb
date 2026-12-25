@@ -30,7 +30,8 @@ module GraphqlRbs
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
       exchange(payload(document, operation_name, variables)) do |payload|
-        response = send_request(build_request(payload))
+        request = build_request(payload)
+        response = connecting { send_request(request) }
         parse(response.code.to_i, response.body.to_s, response.each_header.to_h)
       end
     end
@@ -44,7 +45,7 @@ module GraphqlRbs
       request = build_request(payload(document, operation_name, variables))
       request["Accept"] = "text/event-stream"
       request["Accept-Encoding"] = "identity" # a decompressor could hold events back
-      http = connect
+      http = connecting { connect }
       # break, because leaving the block normally would wait for the rest of the body.
       interruptible(operation_name, block) do |receiver|
         http.request(request) { |response| break read_stream(response, operation_name, &receiver) }

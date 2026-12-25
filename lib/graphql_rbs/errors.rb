@@ -29,7 +29,16 @@ module GraphqlRbs
     end
   end
 
-  class ResponseError < StandardError
+  # Whatever keeps an operation from returning its data.
+  class OperationError < StandardError
+  end
+
+  # The network failed. The cause is the error of the network, such as Errno::ECONNREFUSED or Net::ReadTimeout. The
+  # server may have run the operation all the same.
+  class ConnectionError < OperationError
+  end
+
+  class ResponseError < OperationError
     #: Array[GraphqlRbs::Error]
     attr_reader :errors
 
@@ -41,7 +50,7 @@ module GraphqlRbs
   end
 
   # The connection of a subscription ended before the server completed it.
-  class StreamInterrupted < StandardError
+  class StreamInterrupted < OperationError
     # The code that a WebSocket server closed the connection with, such as 4403 when it refuses the client.
     #: Integer?
     attr_reader :code
@@ -53,7 +62,7 @@ module GraphqlRbs
     end
   end
 
-  class HTTPError < StandardError
+  class HTTPError < OperationError
     #: Integer
     attr_reader :status
 
@@ -76,7 +85,7 @@ module GraphqlRbs
   end
 
   # A response value that does not fit the generated types. The path is the value's position in the response.
-  class DecodeError < StandardError
+  class DecodeError < OperationError
     # Adds one step to the path of an error raised while decoding the value at key. Anything else that was raised, by
     # a scalar coder for example, becomes a DecodeError whose cause is the original error.
     #: (String | Integer key, StandardError error) -> GraphqlRbs::DecodeError

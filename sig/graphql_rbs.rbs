@@ -1,24 +1,30 @@
 module GraphqlRbs
   VERSION: String
 
-  class ResponseError < StandardError
+  class OperationError < StandardError
+  end
+
+  class ConnectionError < OperationError
+  end
+
+  class ResponseError < OperationError
     attr_reader errors: Array[GraphqlRbs::Error]
     def initialize: (Array[GraphqlRbs::Error] errors) -> void
   end
 
-  class HTTPError < StandardError
+  class HTTPError < OperationError
     attr_reader status: Integer
     attr_reader body: String
     attr_reader headers: Hash[String, String]
     def initialize: (Integer status, String body, ?Hash[String, String] headers) -> void
   end
 
-  class StreamInterrupted < StandardError
+  class StreamInterrupted < OperationError
     attr_reader code: Integer?
     def initialize: (?String? message, ?code: Integer?) -> void
   end
 
-  class DecodeError < StandardError
+  class DecodeError < OperationError
     @keys: Array[String | Integer]
     @reason: String?
     def self.under: (String | Integer key, StandardError error) -> GraphqlRbs::DecodeError
@@ -81,6 +87,7 @@ module GraphqlRbs
   class Client
     HEADERS: Hash[String, String]
     UPLOAD_HEADERS: Hash[String, String]
+    NETWORK_ERRORS: Array[singleton(StandardError)]
     @persisted_queries: bool
     def initialize: (?persisted_queries: bool) -> void
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
@@ -88,6 +95,7 @@ module GraphqlRbs
 
     private
 
+    def connecting: [T] () { () -> T } -> T
     def interruptible: (String operation_name, ^(Hash[String, untyped]) -> void receiver) { (^(Hash[String, untyped]) -> void) -> void } -> void
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def exchange: (Hash[String, untyped] payload) { (Hash[String, untyped]) -> Hash[String, untyped] } -> Hash[String, untyped]

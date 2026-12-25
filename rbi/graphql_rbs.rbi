@@ -26,7 +26,13 @@ module GraphqlRbs
     def initialize(status, body, headers = {}); end
   end
 
-  class StreamInterrupted < StandardError; end
+  class StreamInterrupted < StandardError
+    sig { returns(T.nilable(Integer)) }
+    def code; end
+
+    sig { params(message: T.nilable(String), code: T.nilable(Integer)).void }
+    def initialize(message = nil, code: nil); end
+  end
 
   class DecodeError < StandardError
     sig { params(key: T.any(String, Integer), error: StandardError).returns(GraphqlRbs::DecodeError) }

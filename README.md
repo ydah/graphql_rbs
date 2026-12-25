@@ -220,7 +220,7 @@ For a server that sends them over WebSocket with the [graphql-transport-ws proto
 client = GraphqlRbs::WebSocket.new("wss://example.com/graphql/ws", timeout: 60, connection_params: -> { { token: token } })
 ```
 
-`connection_params` is what the server receives with `connection_init`, and `headers` works as for `GraphqlRbs::HTTP`. Every subscription opens a connection of its own. While your block runs, the client does not answer the server's pings, and a server may close the connection for that, so hand slow work to a queue or another thread.
+`connection_params` is what the server receives with `connection_init`, and `headers` works as for `GraphqlRbs::HTTP`. A server that refuses the client closes the connection, so `subscribe` raises `StreamInterrupted` for that too. Its `code` is the WebSocket close code, such as 4403 for "Forbidden" (`nil` when the connection was lost without one). Look at it before you subscribe again. Every subscription opens a connection of its own. While your block runs, the client does not answer the server's pings, and a server may close the connection for that, so hand slow work to a queue or another thread.
 
 In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields.
 

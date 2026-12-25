@@ -179,6 +179,27 @@ rescue GraphqlRbs::HTTPError => e
   retry_job(wait: Integer(seconds))
 ```
 
+A network that fails raises `GraphqlRbs::ConnectionError`, whose `cause` is the error of the standard library, such as `Errno::ECONNREFUSED` or `Net::ReadTimeout`. The server may have run the operation all the same, so think twice before you send a mutation again. These two, `ResponseError`, `DecodeError` and `StreamInterrupted` are all a `GraphqlRbs::OperationError`:
+
+```ruby
+def open_issues
+  GitHubClient::OpenIssues.execute(client, owner: "ruby").data!
+rescue GraphqlRbs::OperationError => e
+  Rails.logger.warn("GitHub: #{e.class}: #{e.message}")
+  nil
+end
+```
+
+To log or measure every operation, override `post`:
+
+```ruby
+class GitHubHTTP < GraphqlRbs::HTTP
+  def post(document, operation_name, variables)
+    ActiveSupport::Notifications.instrument("operation.github", operation: operation_name) { super }
+  end
+end
+```
+
 To use Faraday's middleware and adapters, pass a connection whose URL is the endpoint:
 
 ```ruby
@@ -186,7 +207,7 @@ connection = Faraday.new("https://api.github.com/graphql") { |f| f.request(:auth
 client = GraphqlRbs::Faraday.new(connection)
 ```
 
-faraday-retry does not retry a `POST` unless its `methods:` option includes `:post`, and then it also sends mutations again.
+A network that fails then raises Faraday's own errors, such as `Faraday::ConnectionFailed`. faraday-retry does not retry a `POST` unless its `methods:` option includes `:post`, and then it also sends mutations again.
 
 For any other transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
 
@@ -219,7 +240,7 @@ GitHubClient::PostUpdated.subscribe(client, id: "1") do |result|
 end
 ```
 
-`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection is lost first, or the server sends nothing for `timeout` seconds, it raises `GraphqlRbs::StreamInterrupted`, whose `cause` is the network error if there was one. A server that cannot be reached at all raises the network error itself, such as `Errno::ECONNREFUSED`. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. Set `timeout` above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
+`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection is lost first, or the server sends nothing for `timeout` seconds, it raises `GraphqlRbs::StreamInterrupted`, whose `cause` is the network error if there was one. A server that cannot be reached at all raises `GraphqlRbs::ConnectionError`. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. Set `timeout` above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
 
 For a server that sends them over WebSocket with the [graphql-transport-ws protocol](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md), add `websocket-driver` to your Gemfile and pass a `GraphqlRbs::WebSocket` to `subscribe` instead. It only runs subscriptions, so keep a `GraphqlRbs::HTTP` for queries and mutations:
 

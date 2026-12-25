@@ -128,8 +128,7 @@ module GraphqlRbs
 
         schema = parse_json(url, response)
         path.end_with?(".json") ? "#{JSON.pretty_generate(response)}\n" : schema.to_definition
-      rescue HTTPError, IOError, SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError,
-             ArgumentError, URI::InvalidURIError => e
+      rescue HTTPError, ConnectionError, ArgumentError, URI::InvalidURIError => e
         raise Error, "#{url}: #{e.message}"
       end
 

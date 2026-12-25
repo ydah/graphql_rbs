@@ -132,7 +132,7 @@ RSpec.describe GraphqlRbs::WebSocket do
 
     silent = TCPServer.new("127.0.0.1", 0)
     client = described_class.new("wss://127.0.0.1:#{silent.addr[1]}/", timeout: 0.1)
-    expect { stream(client) }.to raise_error(Net::ReadTimeout)
+    expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /ReadTimeout/)
   end
 
   it "raises HTTPError when the server refuses the upgrade" do
@@ -171,7 +171,7 @@ RSpec.describe GraphqlRbs::WebSocket do
     context.key = key
 
     client, = serve(tls: context) { ack }
-    expect { stream(client) }.to raise_error(OpenSSL::SSL::SSLError, /certificate verify failed/)
+    expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /certificate verify failed/)
 
     Tempfile.create("ca") do |file|
       File.write(file.path, certificate.to_pem)
@@ -181,7 +181,7 @@ RSpec.describe GraphqlRbs::WebSocket do
       expect(stream(client)).to eq([{ "data" => { "a" => 1 } }])
 
       client, = serve(tls: context, host: "127.0.0.1") { ack }
-      expect { stream(client) }.to raise_error(OpenSSL::SSL::SSLError, /hostname mismatch/)
+      expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /hostname mismatch/)
     end
   end
 

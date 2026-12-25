@@ -154,7 +154,7 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
-  it "raises a network error when the connection ends within the body" do
+  it "raises ConnectionError when the connection ends within the body" do
     server = TCPServer.new("127.0.0.1", 0)
     thread = Thread.new do
       socket = server.accept
@@ -163,7 +163,8 @@ RSpec.describe GraphqlRbs::HTTP do
       socket.close
     end
     client = described_class.new("http://127.0.0.1:#{server.addr[1]}/")
-    expect { client.post("{ a }", "Q", {}) }.to raise_error(EOFError)
+    expect { client.post("{ a }", "Q", {}) }
+      .to raise_error(GraphqlRbs::ConnectionError) { |e| expect(e.cause).to be_a(EOFError) }
   ensure
     thread.join
     server.close
@@ -206,10 +207,39 @@ RSpec.describe GraphqlRbs::HTTP do
     expect(GraphqlRbs::HTTPError.new(503, "メンテナンス中です".b).body).to eq("メンテナンス中です")
   end
 
+  it "raises ConnectionError for whatever else fails on the way" do
+    {
+      "hello\r\n\r\n" => Net::HTTPBadResponse,
+      "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 4\r\n\r\nabcd" => Zlib::Error
+    }.each do |response, cause|
+      server = TCPServer.new("127.0.0.1", 0)
+      thread = Thread.new do
+        socket = server.accept
+        socket.gets("{ a }")
+        socket.write(response)
+        socket.close
+      end
+      expect { described_class.new("http://127.0.0.1:#{server.addr[1]}/").post("{ a }", "Q", {}) }
+        .to raise_error(GraphqlRbs::ConnectionError) { |e| expect(e.cause).to be_a(cause) }
+      thread.join
+      server.close
+    end
+    refused = described_class.new("https://127.0.0.1:1/")
+    [-> { refused.post("{ a }", "Q", {}) }, -> { refused.stream("subscription { a }", "S", {}) { nil } }].each do |call|
+      expect(&call).to raise_error(GraphqlRbs::OperationError) { |e| expect(e.cause).to be_a(Errno::ECONNREFUSED) }
+    end
+  end
+
+  it "leaves an error of the headers as it is" do
+    client = described_class.new("http://127.0.0.1:1/", headers: -> { raise IOError, "no token file" })
+    expect { client.post("{ a }", "Q", {}) }.to raise_error(IOError, "no token file")
+  end
+
   it "raises when the server stays silent for longer than the timeout" do
     server = TCPServer.new("127.0.0.1", 0)
     client = described_class.new("http://127.0.0.1:#{server.addr[1]}/", timeout: 0.1)
-    expect { client.post("{ a }", "Q", {}) }.to raise_error(Net::ReadTimeout)
+    expect { client.post("{ a }", "Q", {}) }
+      .to raise_error(GraphqlRbs::ConnectionError, /ReadTimeout/)
   ensure
     server.close
   end
@@ -280,7 +310,7 @@ RSpec.describe GraphqlRbs::HTTP do
       serve_connections do |url|
         client = described_class.new(url, keep_alive: 5)
         connection(client)
-        expect { client.post("{ a }", "Drop", {}) }.to raise_error(EOFError)
+        expect { client.post("{ a }", "Drop", {}) }.to raise_error(GraphqlRbs::ConnectionError)
         expect(connection(client)).to eq(2)
       end
     end

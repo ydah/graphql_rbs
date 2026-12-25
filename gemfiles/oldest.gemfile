@@ -1,0 +1,19 @@
+# frozen_string_literal: true
+
+# The oldest versions that the gemspecs allow. This graphql cannot use json 3.
+source "https://rubygems.org"
+
+gemspec path: "..", name: "graphql_rbs"
+gemspec path: "..", name: "graphql_rbs-codegen"
+
+gem "graphql", "2.5.3"
+gem "json", "~> 2.0"
+gem "rbs", "4.0.0"
+
+gem "bigdecimal"
+gem "faraday"
+gem "faraday-multipart"
+gem "rake"
+gem "rspec"
+gem "websocket-driver"
+gem "zeitwerk"

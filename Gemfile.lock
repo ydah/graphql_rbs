@@ -3,7 +3,7 @@ PATH
   specs:
     graphql_rbs (0.1.0)
     graphql_rbs-codegen (0.1.0)
-      graphql (>= 2.5, < 3)
+      graphql (>= 2.5.3, < 3)
       graphql_rbs (= 0.1.0)
       rbs (~> 4.0)
 

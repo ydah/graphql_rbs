@@ -24,7 +24,7 @@ Gem::Specification.new do |spec|
   spec.executables = ["graphql-rbs"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "graphql", ">= 2.5", "< 3"
+  spec.add_dependency "graphql", ">= 2.5.3", "< 3" # older ones accept selections that cannot merge
   spec.add_dependency "graphql_rbs", "= #{GraphqlRbs::VERSION}"
   spec.add_dependency "rbs", "~> 4.0"
 end

@@ -21,6 +21,7 @@
 - `GraphqlRbs::HTTPError#headers`, for example to read `retry-after`
 - Rails can load the generated files by itself; see the README
 - `GraphqlRbs.pages` loads every page of a connection
+- `values` of a generated enum lists its values in the order of the schema
 - `stub` of `GraphqlRbs::Testing::StubClient` takes a block that answers by the variables
 
 ### Changed

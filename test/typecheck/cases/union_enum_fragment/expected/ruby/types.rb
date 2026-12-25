@@ -8,6 +8,9 @@ module GitHubClient
       ADMIN = new("ADMIN") #: GitHubClient::Types::Role
       MEMBER = new("MEMBER") #: GitHubClient::Types::Role
 
+      #: -> Array[GitHubClient::Types::Role]
+      def self.values = [ADMIN, MEMBER]
+
       #: (String raw) -> GitHubClient::Types::Role
       def self.decode(raw)
         case raw

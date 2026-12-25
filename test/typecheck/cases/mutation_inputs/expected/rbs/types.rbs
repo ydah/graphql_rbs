@@ -19,6 +19,7 @@ module Todo
     class Priority < GraphqlRbs::Enum
       LOW: Todo::Types::Priority
       HIGH: Todo::Types::Priority
+      def self.values: () -> Array[Todo::Types::Priority]
       def self.decode: (String raw) -> Todo::Types::Priority
     end
 

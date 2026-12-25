@@ -33,5 +33,6 @@ raise client.last_variables.inspect unless client.last_variables == sent
 task = payload&.task
 priority = task&.priority
 raise "unknown enum value" unless priority&.unknown? && priority.value == "URGENT"
+raise "values" unless Todo::Types::Priority.values.map(&:value) == %w[LOW HIGH]
 raise "due" unless task&.due == Time.utc(2026, 12, 24, 9)
 raise "value equality" unless Todo::Types::MetaInput.new(source: "cli") == input.meta

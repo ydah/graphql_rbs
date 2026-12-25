@@ -8,6 +8,9 @@ module Api
       NOW = T.let(T.unsafe(nil), Api::Types::Date_)
       V_OLD = T.let(T.unsafe(nil), Api::Types::Date_)
 
+      sig { returns(T::Array[Api::Types::Date_]) }
+      def self.values; end
+
       sig { params(raw: String).returns(Api::Types::Date_) }
       def self.decode(raw); end
     end

@@ -50,17 +50,33 @@ module GraphqlRbs
     #|   Connection connection, String operation_name, Hash[String, untyped] subscribe
     #| ) { (Hash[String, untyped]) -> void } -> void
     def run(connection, operation_name, subscribe, &block)
-      while (message = connection.read_message)
-        case message["type"]
+      while (text = connection.read_message)
+        type, response = parse_message(text)
+        case type
         when "connection_ack" then connection.write_message(subscribe)
         when "ping" then connection.write_message({ "type" => "pong" })
-        when "next" then block.call(message["payload"])
-        when "error" then return block.call({ "errors" => message["payload"] })
+        when "next" then block.call(response)
+        when "error" then return block.call(response)
         when "complete" then return
         end
       end
       raise StreamInterrupted.new("the server ended the stream of #{operation_name}: #{connection.end_reason}",
                                   code: connection.end_code)
+    end
+
+    # Returns the type of a message, and the GraphQL response if it has one.
+    #: (String text) -> [String, Hash[String, untyped]]
+    def parse_message(text)
+      message = begin
+        JSON.parse(text)
+      rescue JSON::ParserError
+        nil
+      end
+      type, payload = message.values_at("type", "payload") if message.is_a?(Hash)
+      payload = { "errors" => payload } if type == "error"
+      return [type, payload] if %w[next error].include?(type) ? graphql?(payload) : type.is_a?(String)
+
+      raise StreamInterrupted, "the server sent an invalid message: #{text[0, 200]}"
     end
 
     # A socket and the driver that reads and writes WebSocket frames on it.
@@ -80,10 +96,10 @@ module GraphqlRbs
         @url = uri.to_s #: String
         @end_reason = "the connection was lost" #: String
         @end_code = nil #: Integer?
-        @messages = [] #: Array[Hash[String, untyped]]
+        @messages = [] #: Array[String]
         @driver = ::WebSocket::Driver.client(self, protocols: [PROTOCOL]) #: untyped
         headers.each { |name, value| @driver.set_header(name, value) }
-        @driver.on(:message) { |event| @messages << JSON.parse(event.data) }
+        @driver.on(:message) { |event| @messages << event.data }
         @driver.on(:close) do |event|
           @end_code = event.code
           @end_reason = "#{event.code} #{event.reason}".strip
@@ -111,7 +127,7 @@ module GraphqlRbs
       end
 
       # Returns nil when the connection has ended.
-      #: -> Hash[String, untyped]?
+      #: -> String?
       def read_message
         while @messages.empty?
           return if @driver.state == :closed

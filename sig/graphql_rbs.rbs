@@ -153,6 +153,7 @@ module GraphqlRbs
     private
 
     def run: (Connection connection, String operation_name, Hash[String, untyped] subscribe) { (Hash[String, untyped]) -> void } -> void
+    def parse_message: (String text) -> [String, Hash[String, untyped]]
 
     public
 
@@ -161,7 +162,7 @@ module GraphqlRbs
       attr_reader url: String
       attr_reader end_reason: String
       attr_reader end_code: Integer?
-      @messages: Array[Hash[String, untyped]]
+      @messages: Array[String]
       @driver: untyped
       @timeout: Numeric
       @tcp: untyped
@@ -169,7 +170,7 @@ module GraphqlRbs
       def initialize: (URI::Generic uri, Hash[String, String] headers, Numeric timeout) -> void
       def write: (String data) -> void
       def write_message: (Hash[String, untyped] message) -> void
-      def read_message: () -> Hash[String, untyped]?
+      def read_message: () -> String?
       def close: () -> void
 
       private

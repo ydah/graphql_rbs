@@ -375,12 +375,14 @@ RSpec.describe GraphqlRbs::Codegen do
 
     it "says where the schema is wrong" do
       {
-        "type Query {\n  a: }" => ":2:3: field a has no type",
-        "type Query { a(b: ): Int }" => ":1:16: b has no type",
-        "type Query { a: Int }\ntype User @key(fields: \"id\") { id: ID }" => ":2:11: directive @key is not defined",
-        "type Query { a(b: Query): Int }" => ": invalid schema: Invalid input type for Query.a.b"
+        "type Query { a: }" => /\A:1:14: field a has no type\z/,
+        "type Query { a(b: ): Int }" => /\A:1:16: b has no type\z/,
+        # Older versions of graphql-ruby count the column from the start of the file.
+        "type Query { a: Int }\ntype User @key(id: 1) { id: ID }" => /\A:2:\d+: directive @key is not defined\z/,
+        "type Query { a(b: Query): Int }" => /\A: invalid schema: Invalid input type for Query.a.b/
       }.each do |sdl, message|
-        expect(error_for({ "user.graphql" => query }, sdl)).to start_with("#{@dir}/schema.graphql#{message}")
+        error = error_for({ "user.graphql" => query }, sdl)
+        expect(error.delete_prefix("#{@dir}/schema.graphql")).to match(message)
       end
     end
 

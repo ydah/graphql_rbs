@@ -50,7 +50,7 @@ RSpec.describe GraphqlRbs::WebSocket do
     end
   end
 
-  define_method(:serve) do |tls: nil, **options, &answer|
+  define_method(:serve) do |tls: nil, host: "localhost", **options, &answer|
     tcp = TCPServer.new("127.0.0.1", 0)
     server = tls ? OpenSSL::SSL::SSLServer.new(tcp, tls) : tcp
     thread = Thread.new do
@@ -61,7 +61,7 @@ RSpec.describe GraphqlRbs::WebSocket do
     ensure
       socket&.close
     end
-    client = described_class.new("#{tls ? "wss" : "ws"}://localhost:#{tcp.addr[1]}/graphql", timeout: 5, **options)
+    client = described_class.new("#{tls ? "wss" : "ws"}://#{host}:#{tcp.addr[1]}/graphql", timeout: 5, **options)
     [client, thread]
   end
 
@@ -162,6 +162,9 @@ RSpec.describe GraphqlRbs::WebSocket do
       stub_const("OpenSSL::SSL::SSLContext::DEFAULT_CERT_STORE", store)
       client, = serve(tls: context) { |m| m["type"] == "subscribe" ? [event(1), complete] : ack }
       expect(stream(client)).to eq([{ "data" => { "a" => 1 } }])
+
+      client, = serve(tls: context, host: "127.0.0.1") { ack }
+      expect { stream(client) }.to raise_error(OpenSSL::SSL::SSLError, /hostname mismatch/)
     end
   end
 

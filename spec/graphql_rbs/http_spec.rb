@@ -75,6 +75,11 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "takes no content type that would add a header to the file's part" do
+    expect { GraphqlRbs::Upload.new(StringIO.new, filename: "a", content_type: "text/plain\r\nX-A: 1") }
+      .to raise_error(ArgumentError, /line break/)
+  end
+
   it "rejects a URL without a scheme it can use" do
     expect { described_class.new("localhost:3000/graphql") }
       .to raise_error(ArgumentError, "not an HTTP or HTTPS URL: localhost:3000/graphql")
@@ -116,6 +121,18 @@ RSpec.describe GraphqlRbs::HTTP do
         expect([e.status, e.body, e.headers["retry-after"]]).to eq([429, "<html>oops</html>", "60"])
       }
     end
+    serve(["401 Unauthorized", '{"message":"Bad credentials"}']) do |url, _|
+      expect { described_class.new(url).post("{ a }", "Q", {}) }
+        .to raise_error(GraphqlRbs::HTTPError, /Bad credentials/)
+    end
+  end
+
+  it "raises when the server stays silent for longer than the timeout" do
+    server = TCPServer.new("127.0.0.1", 0)
+    client = described_class.new("http://127.0.0.1:#{server.addr[1]}/", timeout: 0.1)
+    expect { client.post("{ a }", "Q", {}) }.to raise_error(Net::ReadTimeout)
+  ensure
+    server.close
   end
 
   describe "keep_alive" do
@@ -161,6 +178,8 @@ RSpec.describe GraphqlRbs::HTTP do
       serve_connections do |url|
         fresh = described_class.new(url)
         expect(Array.new(3) { connection(fresh) }).to eq([1, 2, 3])
+        sleep 0.05
+        expect(@open).to eq([])
         reused = described_class.new(url, keep_alive: 5)
         expect(Array.new(3) { connection(reused) }).to eq([4, 4, 4])
       end

@@ -1,6 +1,6 @@
-name: Sorbet latest
+name: latest dependencies
 
-# Sorbet's RBS comment support is experimental; this catches upstream changes early.
+# Catches upstream changes early, above all those of Sorbet's RBS comment support, which is experimental.
 on:
   schedule:
     - cron: '0 3 * * 1'
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  typecheck:
+  test:
     runs-on: ubuntu-latest
     env:
       SORBET_VERSION: '>= 0'
@@ -23,10 +23,12 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
-      - name: Install gems with the latest Sorbet
+      - name: Install the latest gems
         run: |
+          rm Gemfile.lock
           bundle install
-          bundle update sorbet-static
-          bundle exec ruby -e 'puts "sorbet-static #{Gem.loaded_specs["sorbet-static"].version}"'
+          bundle list
+      - name: Run the specs
+        run: bundle exec rspec
       - name: Type-check generated code
         run: bundle exec rake typecheck

@@ -347,9 +347,9 @@ end
 |---|---|
 | Ruby | 3.3, 3.4, 4.0 |
 | graphql (generator only) | 2.5.3 and the latest 2.6 (gemspec allows `>= 2.5.3, < 3`) |
-| rbs (generator only) | 4.0.0 and 4.3.0 (gemspec allows `~> 4.0`) |
+| rbs (generator only) | 4.0.0 and 4.4.0 (gemspec allows `~> 4.0`) |
 | Steep | 2.2.0 |
-| sorbet-static | 0.6.13798. CI pins this version, and a weekly job also runs the latest version |
+| sorbet-static | 0.6.13798. CI pins this version, and a weekly job also runs the latest version, with the latest of the other gems |
 
 ## Limitations
 

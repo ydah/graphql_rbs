@@ -42,7 +42,9 @@ module GraphqlRbs
       request["Accept-Encoding"] = "identity" # a decompressor could hold events back
       http = connect
       # break, because leaving the block normally would wait for the rest of the body.
-      http.request(request) { |response| break read_stream(response, operation_name, &block) }
+      interruptible(operation_name, block) do |receiver|
+        http.request(request) { |response| break read_stream(response, operation_name, &receiver) }
+      end
     ensure
       http.finish if http&.started?
     end

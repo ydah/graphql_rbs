@@ -212,7 +212,7 @@ GitHubClient::PostUpdated.subscribe(client, id: "1") do |result|
 end
 ```
 
-`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection ends first, it raises `GraphqlRbs::StreamInterrupted` or the network error. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. `timeout` is how long the server may send nothing, so set it above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
+`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection is lost first, or the server sends nothing for `timeout` seconds, it raises `GraphqlRbs::StreamInterrupted`, whose `cause` is the network error if there was one. A server that cannot be reached at all raises the network error itself, such as `Errno::ECONNREFUSED`. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. Set `timeout` above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
 
 For a server that sends them over WebSocket with the [graphql-transport-ws protocol](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md), add `websocket-driver` to your Gemfile and pass a `GraphqlRbs::WebSocket` to `subscribe` instead. It only runs subscriptions, so keep a `GraphqlRbs::HTTP` for queries and mutations:
 

@@ -23,6 +23,7 @@
 
 ### Changed
 
+- A subscription whose connection is lost always raises `GraphqlRbs::StreamInterrupted`. It raised `EOFError`, `Errno::ECONNRESET` or `Net::ReadTimeout`, depending on the transport and on how the connection ended
 - File uploads have the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`. Servers such as graphql-transport and Apollo Server refused them
 - Decoding a response is about twice as fast: error paths are built only when decoding fails. `from_h` no longer takes a path argument
 - `GraphqlRbs::Scalars::ISO8601Time` decodes a time in UTC without 13 temporary objects. A response of 100 issues with one time each decodes in about 30% less time
@@ -31,6 +32,7 @@
 
 ### Fixed
 
+- An `EOFError` raised in the block of `subscribe` reaches the caller. `Net::HTTP` could take it for the end of the response, and `StreamInterrupted` was raised instead
 - `to_json` of a generated object or enum writes its values. `JSON.generate` wrote text like `#<GitHubClient::ActorQuery::Data>`, and ActiveSupport wrote an enum as `{"value":"OPEN","unknown":false}`
 - A response of `GraphqlRbs::HTTP` that was cut off within its body raises `EOFError`. It raised an `HTTPError` with status 200
 - `graphql-rbs schema fetch` keeps deprecated arguments and input fields. An operation that uses one was refused as invalid

@@ -32,11 +32,14 @@ module GraphqlRbs
     #: (
     #|   String document, String operation_name, Hash[String, untyped] variables
     #| ) { (Hash[String, untyped]) -> void } -> void
-    def stream(document, operation_name, variables, &)
+    def stream(document, operation_name, variables, &block)
       subscribe = { "id" => "1", "type" => "subscribe", "payload" => payload(document, operation_name, variables) }
       connection = Connection.new(@uri, @headers.call, @timeout)
-      connection.write_message({ "type" => "connection_init", "payload" => @connection_params.call }.compact)
-      run(connection, operation_name, subscribe, &)
+      init = { "type" => "connection_init", "payload" => @connection_params.call }.compact
+      interruptible(operation_name, block) do |receiver|
+        connection.write_message(init)
+        run(connection, operation_name, subscribe, &receiver)
+      end
     ensure
       connection&.close
     end

@@ -107,7 +107,7 @@ RSpec.describe GraphqlRbs::WebSocket do
 
   it "raises when the server stays silent for longer than the timeout" do
     client, = serve(timeout: 0.1) { nil }
-    expect { stream(client) }.to raise_error(Net::ReadTimeout)
+    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /ReadTimeout/)
 
     silent = TCPServer.new("127.0.0.1", 0)
     client = described_class.new("wss://127.0.0.1:#{silent.addr[1]}/", timeout: 0.1)

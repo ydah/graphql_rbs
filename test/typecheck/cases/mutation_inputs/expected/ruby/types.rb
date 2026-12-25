@@ -49,6 +49,7 @@ module Todo
     end
 
     class Priority < GraphqlRbs::Enum
+      # Can wait
       LOW = new("LOW") #: Todo::Types::Priority
       HIGH = new("HIGH") #: Todo::Types::Priority
 
@@ -65,7 +66,9 @@ module Todo
       end
     end
 
+    # A task to create
     class TaskInput < GraphqlRbs::Object
+      # Shown in the list
       #: String
       attr_reader :title
 

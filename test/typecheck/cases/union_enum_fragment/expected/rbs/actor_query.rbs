@@ -8,8 +8,13 @@ module GitHubClient
     module Actor
       class User < GraphqlRbs::Object
         include GitHubClient::Fragments::UserFields
+        # typed: false
         attr_reader id: String
+        # : Integer
+        # -> Integer
+        # =begin
         attr_reader name: String
+        # \@override
         attr_reader role: GitHubClient::Types::Role
         attr_reader joined_at: Time?
         def initialize: (id: String, name: String, role: GitHubClient::Types::Role, joined_at: Time?) -> void
@@ -19,7 +24,11 @@ module GitHubClient
       class Bot < GraphqlRbs::Object
         class Owner < GraphqlRbs::Object
           include GitHubClient::Fragments::UserFields
+          # typed: false
           attr_reader id: String
+          # : Integer
+          # -> Integer
+          # =begin
           attr_reader name: String
           def initialize: (id: String, name: String) -> void
           def self.from_h: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::Bot::Owner

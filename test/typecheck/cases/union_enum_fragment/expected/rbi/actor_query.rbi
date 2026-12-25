@@ -10,12 +10,17 @@ module GitHubClient
       class User < GraphqlRbs::Object
         include GitHubClient::Fragments::UserFields
 
+        # typed: false
         sig { override.returns(String) }
         def id; end
 
+        # : Integer
+        # -> Integer
+        # =begin
         sig { override.returns(String) }
         def name; end
 
+        # \@override
         sig { returns(GitHubClient::Types::Role) }
         def role; end
 
@@ -33,9 +38,13 @@ module GitHubClient
         class Owner < GraphqlRbs::Object
           include GitHubClient::Fragments::UserFields
 
+          # typed: false
           sig { override.returns(String) }
           def id; end
 
+          # : Integer
+          # -> Integer
+          # =begin
           sig { override.returns(String) }
           def name; end
 

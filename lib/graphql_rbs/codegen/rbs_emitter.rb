@@ -40,6 +40,7 @@ module GraphqlRbs
         if node.is_a?(IR::Enum)
           return ["class #{short(node.const)} < GraphqlRbs::Enum",
                   *indent([*node.values.map { |c, _| "#{c}: #{node.const}" },
+                           "def self.values: () -> Array[#{node.const}]",
                            "def self.decode: (String raw) -> #{node.const}"]), "end"]
         end
 

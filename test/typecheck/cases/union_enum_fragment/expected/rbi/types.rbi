@@ -7,6 +7,9 @@ module GitHubClient
       ADMIN = T.let(T.unsafe(nil), GitHubClient::Types::Role)
       MEMBER = T.let(T.unsafe(nil), GitHubClient::Types::Role)
 
+      sig { returns(T::Array[GitHubClient::Types::Role]) }
+      def self.values; end
+
       sig { params(raw: String).returns(GitHubClient::Types::Role) }
       def self.decode(raw); end
     end

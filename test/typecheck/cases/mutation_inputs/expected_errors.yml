@@ -22,3 +22,6 @@
 - line: 11
   steep: "Cannot pass a value of type `::GraphqlRbs::Null` as an argument of type `(::String | nil)`"
   sorbet: "Expected `T.nilable(String)` but found `GraphqlRbs::Null` for argument `email`"
+- line: 12
+  steep: "Type `::Todo::Types::Priority` does not have method `upcase`"
+  sorbet: "Method `upcase` does not exist on `Todo::Types::Priority`"

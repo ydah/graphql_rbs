@@ -67,7 +67,8 @@ module GraphqlRbs
         constants = node.values.map { |c, v| "#{c} = new(#{v.inspect}) #: #{node.const}" }
         decode = ["#: (String raw) -> #{node.const}", "def self.decode(raw)", "  case raw",
                   *node.values.map { |c, v| "  when #{v.inspect} then #{c}" }, "  #{unknown}", "  end", "end"]
-        ["class #{short(node.const)} < GraphqlRbs::Enum", *body([constants, decode]), "end"]
+        values = ["#: -> Array[#{node.const}]", "def self.values = [#{node.values.map(&:first).join(", ")}]"]
+        ["class #{short(node.const)} < GraphqlRbs::Enum", *body([constants, values, decode]), "end"]
       end
 
       def input(node)

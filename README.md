@@ -152,6 +152,7 @@ The generated code follows these rules:
 - Results are frozen value objects with `==`, `to_h`, and pattern matching. `<Operation>::Data.from_h(hash)` builds one from a hash, which is useful in tests. A missing non-null field, or a value a scalar coder rejects, raises `GraphqlRbs::DecodeError` with its path, such as `actor.owner.name`.
 - `to_json` writes the attributes under their Ruby names, and an enum as its value.
 - `<Enum>.decode("OPEN")` turns text, such as a request parameter, into the enum. Check `unknown?` on the result.
+- `<Enum>.values` lists the values that the schema had at generation, in its order, for example for the options of a form.
 - A nullable variable or input field accepts nil to omit it, or `GraphqlRbs::NULL` to send an explicit `null`.
 - An input object with `@oneOf` raises an `ArgumentError` unless exactly one of its fields is given.
 - A field whose Ruby name clashes with a method every object has (`hash`, `class`, `then`, ...) or with a Ruby keyword gets a trailing underscore (`hash_`). The generator prints a warning when it does this. So does an enum value that differs from another one only in case, such as GitLab's `created_asc` next to `CREATED_ASC`.

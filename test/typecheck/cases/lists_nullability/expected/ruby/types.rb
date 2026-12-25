@@ -9,6 +9,9 @@ module Shop
         OPEN = new("OPEN") #: Shop::Client::Types::Status
         CLOSED = new("CLOSED") #: Shop::Client::Types::Status
 
+        #: -> Array[Shop::Client::Types::Status]
+        def self.values = [OPEN, CLOSED]
+
         #: (String raw) -> Shop::Client::Types::Status
         def self.decode(raw)
           case raw

@@ -35,6 +35,9 @@ module Todo
       LOW = T.let(T.unsafe(nil), Todo::Types::Priority)
       HIGH = T.let(T.unsafe(nil), Todo::Types::Priority)
 
+      sig { returns(T::Array[Todo::Types::Priority]) }
+      def self.values; end
+
       sig { params(raw: String).returns(Todo::Types::Priority) }
       def self.decode(raw); end
     end

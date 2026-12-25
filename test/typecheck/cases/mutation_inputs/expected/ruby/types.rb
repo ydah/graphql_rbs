@@ -52,6 +52,9 @@ module Todo
       LOW = new("LOW") #: Todo::Types::Priority
       HIGH = new("HIGH") #: Todo::Types::Priority
 
+      #: -> Array[Todo::Types::Priority]
+      def self.values = [LOW, HIGH]
+
       #: (String raw) -> Todo::Types::Priority
       def self.decode(raw)
         case raw

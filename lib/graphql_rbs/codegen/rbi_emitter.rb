@@ -106,6 +106,7 @@ module GraphqlRbs
       def enum(node)
         ["class #{short(node.const)} < GraphqlRbs::Enum",
          *body([node.values.map { |name, _| constant(name, node.const) },
+                reader("self.values", "Array[#{node.const}]"),
                 method("self.decode", [["raw", "String", ""]], "returns(#{node.const})")]), "end"]
       end
 

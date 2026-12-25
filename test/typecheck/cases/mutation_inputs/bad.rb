@@ -9,3 +9,4 @@ Todo::CreateTask.execute(FakeClient.new({}), input: { "title" => "x" })
 Todo::CreateTask.execute(FakeClient.new({}), input: Todo::Types::TaskInput.new(title: "x")).data!.create_task.task
 Todo::Types::TaskInput.new(title: "x", files: ["a.txt"])
 Todo::Types::AssigneeInput.new(email: GraphqlRbs::NULL)
+Todo::Types::Priority.values.fetch(0).upcase

@@ -5,6 +5,7 @@ module GitHubClient
     class Role < GraphqlRbs::Enum
       ADMIN: GitHubClient::Types::Role
       MEMBER: GitHubClient::Types::Role
+      def self.values: () -> Array[GitHubClient::Types::Role]
       def self.decode: (String raw) -> GitHubClient::Types::Role
     end
   end

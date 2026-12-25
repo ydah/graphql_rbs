@@ -6,6 +6,7 @@ module Shop
       class Status < GraphqlRbs::Enum
         OPEN: Shop::Client::Types::Status
         CLOSED: Shop::Client::Types::Status
+        def self.values: () -> Array[Shop::Client::Types::Status]
         def self.decode: (String raw) -> Shop::Client::Types::Status
       end
     end

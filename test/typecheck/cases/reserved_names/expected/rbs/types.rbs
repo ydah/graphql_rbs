@@ -6,6 +6,7 @@ module Api
       String_: Api::Types::Date_
       NOW: Api::Types::Date_
       V_OLD: Api::Types::Date_
+      def self.values: () -> Array[Api::Types::Date_]
       def self.decode: (String raw) -> Api::Types::Date_
     end
 

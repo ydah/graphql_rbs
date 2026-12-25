@@ -8,6 +8,9 @@ module Shop
         OPEN = T.let(T.unsafe(nil), Shop::Client::Types::Status)
         CLOSED = T.let(T.unsafe(nil), Shop::Client::Types::Status)
 
+        sig { returns(T::Array[Shop::Client::Types::Status]) }
+        def self.values; end
+
         sig { params(raw: String).returns(Shop::Client::Types::Status) }
         def self.decode(raw); end
       end

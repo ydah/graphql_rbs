@@ -9,6 +9,9 @@ module Api
       NOW = new("now") #: Api::Types::Date_
       V_OLD = new("_old") #: Api::Types::Date_
 
+      #: -> Array[Api::Types::Date_]
+      def self.values = [String_, NOW, V_OLD]
+
       #: (String raw) -> Api::Types::Date_
       def self.decode(raw)
         case raw

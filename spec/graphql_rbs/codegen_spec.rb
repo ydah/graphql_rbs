@@ -226,6 +226,7 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(types.scan(/(\w+) = new\("(\w+)"\)/)).to eq([%w[CREATED_ASC_ created_asc], %w[CREATED_ASC CREATED_ASC],
                                                         %w[Created_asc Created_asc], %w[OTHER other]])
     expect(types).to include('when "created_asc" then CREATED_ASC_', 'when "CREATED_ASC" then CREATED_ASC')
+    expect(types).to include("def self.values = [CREATED_ASC_, CREATED_ASC, Created_asc, OTHER]")
   end
 
   it "adds __typename to abstract selections once" do

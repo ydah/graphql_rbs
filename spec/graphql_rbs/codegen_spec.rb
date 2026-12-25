@@ -241,7 +241,7 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(cli("generate", "-c", config)).to eq([0, "", warnings.join])
     code = Dir[File.join(@dir, "gen/*.rb")].map { |path| File.read(path) }.join
     expect(code).to match(/class T_E .*V_1 = new\("_1"\).*ON = new\("on"\)/m)
-    expect(code).to match(/module T_q.*class T1 .*class T /m)
+    expect(code).to match(/class T_q.*class T1 .*class T /m)
   end
 
   it "sends the operation's own name when the class name differs" do

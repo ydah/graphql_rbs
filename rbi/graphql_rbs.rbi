@@ -153,6 +153,9 @@ module GraphqlRbs
     HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
     UPLOAD_HEADERS = T.let(T.unsafe(nil), T::Hash[String, String])
 
+    sig { params(persisted_queries: T::Boolean).void }
+    def initialize(persisted_queries: false); end
+
     sig do
       params(document: String, operation_name: String, variables: T::Hash[String, T.untyped])
         .returns(T::Hash[String, T.untyped])
@@ -182,8 +185,8 @@ module GraphqlRbs
   end
 
   class Faraday < Client
-    sig { params(connection: T.untyped).void }
-    def initialize(connection); end
+    sig { params(connection: T.untyped, persisted_queries: T::Boolean).void }
+    def initialize(connection, persisted_queries: false); end
   end
 
   class HTTP < Client
@@ -192,10 +195,11 @@ module GraphqlRbs
         url: T.any(String, URI::Generic),
         headers: T.any(T::Hash[String, String], T.proc.returns(T::Hash[String, String])),
         timeout: Numeric,
-        keep_alive: T.nilable(Numeric)
+        keep_alive: T.nilable(Numeric),
+        persisted_queries: T::Boolean
       ).void
     end
-    def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil), keep_alive: nil); end
+    def initialize(url, headers: T.unsafe(nil), timeout: T.unsafe(nil), keep_alive: nil, persisted_queries: false); end
   end
 
   class WebSocket < Client

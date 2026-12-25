@@ -49,6 +49,23 @@ RSpec.describe GraphqlRbs::Faraday do
     expect(parts[2].last).to eq("x\r\n")
   end
 
+  it "sends the hash first with persisted_queries, and then the document" do
+    @requests = []
+    connection = Faraday.new("https://api.example/") do |builder|
+      builder.adapter(:test) do |stub|
+        stub.post("/") do |env|
+          @requests << JSON.parse(env.body)
+          message = '{"errors":[{"message":"PersistedQueryNotFound"}]}'
+          [200, { "Content-Type" => "application/json" }, env.body.include?("query Q") ? '{"data":{"a":1}}' : message]
+        end
+      end
+    end
+    expect(described_class.new(connection, persisted_queries: true).post("query Q { a }", "Q", {}))
+      .to eq({ "data" => { "a" => 1 } })
+    expect(@requests.map(&:keys)).to eq([%w[operationName variables extensions],
+                                         %w[query operationName variables extensions]])
+  end
+
   it "refuses to send a file without that middleware" do
     file = GraphqlRbs::Upload.new(StringIO.new("x"), filename: "a.txt")
     expect { client(200, "").post("{ a }", "Q", { "files" => [file] }) }

@@ -11,10 +11,10 @@ module GraphqlRbs
     # be reused; nil opens a connection for every request.
     #: (
     #|   String | URI::Generic url, ?headers: Hash[String, String] | ^() -> Hash[String, String],
-    #|   ?timeout: Numeric, ?keep_alive: Numeric?
+    #|   ?timeout: Numeric, ?keep_alive: Numeric?, ?persisted_queries: bool
     #| ) -> void
-    def initialize(url, headers: -> { {} }, timeout: 30, keep_alive: nil)
-      super()
+    def initialize(url, headers: -> { {} }, timeout: 30, keep_alive: nil, persisted_queries: false)
+      super(persisted_queries: persisted_queries)
       uri = URI(url)
       raise ArgumentError, "not an HTTP or HTTPS URL: #{url}" unless uri.is_a?(URI::HTTP)
 
@@ -29,8 +29,10 @@ module GraphqlRbs
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
-      response = send_request(build_request(document, operation_name, variables))
-      parse(response.code.to_i, response.body.to_s, response.each_header.to_h)
+      exchange(payload(document, operation_name, variables)) do |payload|
+        response = send_request(build_request(payload))
+        parse(response.code.to_i, response.body.to_s, response.each_header.to_h)
+      end
     end
 
     # Runs a subscription over Server-Sent Events, in the "distinct connections mode" of the graphql-sse protocol. It
@@ -39,7 +41,7 @@ module GraphqlRbs
     #|   String document, String operation_name, Hash[String, untyped] variables
     #| ) { (Hash[String, untyped]) -> void } -> void
     def stream(document, operation_name, variables, &block)
-      request = build_request(document, operation_name, variables)
+      request = build_request(payload(document, operation_name, variables))
       request["Accept"] = "text/event-stream"
       request["Accept-Encoding"] = "identity" # a decompressor could hold events back
       http = connect
@@ -53,13 +55,13 @@ module GraphqlRbs
 
     private
 
-    #: (String document, String operation_name, Hash[String, untyped] variables) -> Net::HTTPRequest
-    def build_request(document, operation_name, variables)
+    #: (Hash[String, untyped] payload) -> Net::HTTPRequest
+    def build_request(payload)
       # Not the URI itself: older Net::HTTP versions rebuild its host from the Host header and break IPv6 ones.
       request = Net::HTTP::Post.new(@uri.request_uri)
       HEADERS.each { |name, value| request[name] = value }
       @headers.call.each { |name, value| request[name] = value }
-      write_body(request, payload(document, operation_name, variables))
+      write_body(request, payload)
       request
     end
 

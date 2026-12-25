@@ -13,6 +13,7 @@
 - `testing` in the config writes a file from which `GraphqlRbs::Testing.data` builds response data, given only the fields a test is about
 - Rake tasks `graphql_rbs:generate`, `graphql_rbs:check` and `graphql_rbs:schema:fetch`, added to Rails apps by a Railtie
 - `persisted_documents` in the config writes the documents by their SHA-256, and `payload` of `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` can be overridden to send the hash
+- `persisted_queries: true` of `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` sends the SHA-256 of a document, and the document only to a server that does not know it
 - `graphql-rbs schema fetch` without `-o` writes to the schema file named in the config
 - `graphql-rbs schema fetch` writes SDL unless the file name ends in `.json`
 - Input objects with `@oneOf` take exactly one field

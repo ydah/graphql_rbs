@@ -233,11 +233,20 @@ In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data
 
 #### Persisted documents
 
-With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server; [graphql-transport](https://github.com/ydah/graphql-transport) takes it as `persisted_documents:`. Servers differ in how a client names a document, so override `payload`, which `HTTP` and `Faraday` share, to send what yours expects:
+With `persisted_documents` set, `generate` also writes a JSON object that maps the SHA-256 of each operation's document to the document, and `check` compares it. Register that file with your server; [graphql-transport](https://github.com/ydah/graphql-transport) takes it as `persisted_documents:`.
+
+`persisted_queries: true` then makes the client send the SHA-256 in place of the document:
 
 ```ruby
-require "digest"
+client = GraphqlRbs::HTTP.new("https://example.com/graphql", persisted_queries: true)
+client = GraphqlRbs::Faraday.new(connection, persisted_queries: true)
+```
 
+It does so in the form of Apollo's [automatic persisted queries](https://www.apollographql.com/docs/apollo-server/performance/apq), so it also works without that file, with a server that remembers the documents it gets. When the server does not know a document, the client sends the request again with the document, and it stops asking a server that does not support persisted queries. A request with files has both the SHA-256 and the document, because files can be read only once. Subscriptions always send the document.
+
+For a server that wants another shape, override `payload`, which `HTTP` and `Faraday` share:
+
+```ruby
 class PersistedHTTP < GraphqlRbs::HTTP
   private
 

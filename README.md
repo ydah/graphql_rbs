@@ -292,7 +292,7 @@ GitHubClient::ActorQuery.execute(client, id: "1").data!.actor
 client.calls(GitHubClient::ActorQuery) # => [{ "id" => "1" }]
 ```
 
-`stub` also takes `errors:` and `extensions:`. To answer by the variables, for example with several pages, give a block that returns these keywords as a hash: `client.stub(GitHubClient::ActorQuery) { |variables| { data: actors.fetch(variables["id"]) } }`. It raises `GraphqlRbs::DecodeError` when the operation cannot decode the data, so a fixture that no longer matches the operation fails where it is written. Calling an operation without a response raises an `ArgumentError`.
+`stub` also takes `errors:` and `extensions:`. To answer by the variables, for example with several pages, give a block that returns these keywords as a hash: `client.stub(GitHubClient::ActorQuery) { |variables| { data: actors.fetch(variables["id"]) } }`. A block may also raise, to test what your code does when the network fails: `client.stub(GitHubClient::ActorQuery) { raise GraphqlRbs::ConnectionError }`. It raises `GraphqlRbs::DecodeError` when the operation cannot decode the data, so a fixture that no longer matches the operation fails where it is written. Calling an operation without a response raises an `ArgumentError`.
 
 With `testing` set, `generate` also writes a file from which `GraphqlRbs::Testing.data` builds response data. Name only the fields the test is about:
 

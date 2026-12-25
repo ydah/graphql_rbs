@@ -31,6 +31,8 @@ RSpec.describe GraphqlRbs::Testing::StubClient do
     expect(post({ "id" => "1" })).to eq({ "data" => { "name" => "a" } })
     expect { post({ "id" => "2" }) }.to raise_error(GraphqlRbs::DecodeError, /at name/)
     expect(client.calls(operation).size).to eq(2)
+    client.stub(operation) { raise GraphqlRbs::ConnectionError }
+    expect { post }.to raise_error(GraphqlRbs::ConnectionError)
   end
 
   it "yields the registered events of a subscription in order" do

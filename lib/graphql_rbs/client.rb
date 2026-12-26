@@ -143,7 +143,7 @@ module GraphqlRbs
 
       persisted = { "version" => 1, "sha256Hash" => Digest::SHA256.hexdigest(document) }
       named = payload.merge("extensions" => { "persistedQuery" => persisted })
-      return yield(named) if form(payload) # a file can be read only once
+      return yield(named) if form(payload) # some files can be read only once
 
       response = yield(named.except("query"))
       case response["errors"]&.first&.fetch("message")
@@ -162,6 +162,7 @@ module GraphqlRbs
       operations = take_uploads(payload, [], paths.compare_by_identity)
       return if paths.empty?
 
+      paths.each_key(&:rewind)
       map = paths.values.each_with_index.to_h { |places, i| [i.to_s, places] }
       files = paths.keys.each_with_index.to_h { |upload, i| [i.to_s, upload] }
       { "operations" => JSON.generate(operations), "map" => JSON.generate(map), **files }

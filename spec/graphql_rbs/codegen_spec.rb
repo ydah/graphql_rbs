@@ -285,6 +285,17 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(code).to match(/class T_q.*class T1 .*class T /m)
   end
 
+  it "renames an operation only when it would hide a constant that the signatures use" do
+    config = project(@dir, { "q.graphql" => "query Upload { a: x }\n", "s.graphql" => "query String { a: x }\n" },
+                     "scalar File\ntype Query { x: File }\n",
+                     "scalars" => { "File" => { "coder" => "GraphqlRbs::Scalars::Passthrough",
+                                                "type" => "GraphqlRbs::Upload" } })
+    status, _, err = cli("generate", "-c", config)
+    expect([status, err.scan(/^warning: .*/)])
+      .to eq([0, ["warning: Api: String would hide a constant that the generated code uses; generated as String_"]])
+    expect(File.read(File.join(@dir, "gen/upload.rb"))).to match(/class Upload\b/)
+  end
+
   it "sends the operation's own name when the class name differs" do
     api = load_generated({ "q.graphql" => "query getUser { user(id: 1) { id } }\n" })
     expect(api::GetUser::OPERATION_NAME).to eq("getUser")

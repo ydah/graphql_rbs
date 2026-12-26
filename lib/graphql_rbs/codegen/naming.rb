@@ -25,12 +25,14 @@ module GraphqlRbs
       SIGNATURE_CONSTANTS = %w[String Integer Float Array Hash Time Date BigDecimal GraphqlRbs].freeze
       RESERVED_CONSTANTS = %w[Data Result Types Fragments].freeze
 
+      TAKEN = "would hide a constant that the generated code uses"
+
       attr_reader :warnings
 
       def initialize(config)
         @warnings = []
         @signature_constants = (SIGNATURE_CONSTANTS + [config.namespace.split("::").first, *("T" if config.rbi_out)] +
-                                config.scalars.values.flat_map { |s| s[:type].scan(/\b[A-Z]\w*/) }).to_set
+                                config.scalars.values.flat_map { |s| s[:type].scan(/(?<![\w:])[A-Z]\w*/) }).to_set
         @reserved_constants = @signature_constants | RESERVED_CONSTANTS
       end
 
@@ -57,20 +59,20 @@ module GraphqlRbs
         name = "T#{name}" unless name.match?(/\A[A-Z]/)
         return name unless @reserved_constants.include?(name) || extra_reserved.include?(name)
 
-        warn_rename(where, name, "#{name}_")
+        warn_rename(where, name, "#{name}_", TAKEN)
       end
 
       # The constant of an operation, a fragment, an enum or an input object, defined in the module where.
       def type_name(name, where)
         name = "T#{name}" if name.start_with?("_")
         const = name[0].upcase + name[1..]
-        @signature_constants.include?(const) ? warn_rename(where, const, "#{const}_") : const
+        @signature_constants.include?(const) ? warn_rename(where, const, "#{const}_", TAKEN) : const
       end
 
       def enum_constant(value, where)
         name = value.match?(/\A[A-Z]/) ? value : value.upcase
         name = "V#{name}" unless name.match?(/\A[A-Z]/)
-        @signature_constants.include?(name) ? warn_rename(where, name, "#{name}_") : name
+        @signature_constants.include?(name) ? warn_rename(where, name, "#{name}_", TAKEN) : name
       end
 
       # [[constant, value], ...]. Unlike a field, a value cannot get an alias in the operation. So of the values with
@@ -93,8 +95,8 @@ module GraphqlRbs
 
       private
 
-      def warn_rename(where, from, to)
-        @warnings << "#{where}: #{from} is reserved in Ruby; generated as #{to}"
+      def warn_rename(where, from, to, reason = "is reserved in Ruby")
+        @warnings << "#{where}: #{from} #{reason}; generated as #{to}"
         to
       end
     end

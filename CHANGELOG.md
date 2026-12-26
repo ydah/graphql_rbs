@@ -34,6 +34,9 @@
 - `GraphqlRbs::OperationError` is the parent of all errors that an operation raises
 - A subscription whose connection is lost always raises `GraphqlRbs::StreamInterrupted`. It raised `EOFError`, `Errno::ECONNRESET` or `Net::ReadTimeout`, depending on the transport and on how the connection ended
 - File uploads have the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`. Servers such as graphql-transport and Apollo Server refused them
+- A file that was read before, for example by a request that failed, is sent whole. `GraphqlRbs::HTTP` sent an empty file, and `GraphqlRbs::Faraday` waited for its timeout
+- `GraphqlRbs::Upload.new` without a `filename:` for an IO without a path raises an `ArgumentError` that asks for it
+- An operation called `Upload` keeps its name when a scalar has the type `GraphqlRbs::Upload`. It became `Upload_`, which Rails could not load in production
 - A misspelled coder of `GraphqlRbs::Scalars` in the config is an error of `generate` and `check`. It failed only when a response had a value for it
 - A query over `GraphqlRbs::WebSocket` and a subscription over `GraphqlRbs::Faraday` raise an `ArgumentError` that names the client to use. A `NotImplementedError` passes a `rescue => e`
 - `graphql-rbs check` prints the diff of the first 10 changed files and names the others. After a change to all of 2,000 files it took most of its time to print 300,000 lines

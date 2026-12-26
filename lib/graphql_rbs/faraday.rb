@@ -63,7 +63,7 @@ module GraphqlRbs
     #: (untyped body, Hash[String, String] headers) -> untyped
     def request(body, headers)
       @connection.post(nil, body, headers)
-    rescue ::Faraday::ConnectionFailed, ::Faraday::TimeoutError, ::Faraday::SSLError => e
+    rescue ::Faraday::ConnectionFailed, ::Faraday::TimeoutError, ::Faraday::SSLError, *NETWORK_ERRORS => e
       raise ConnectionError, e.message
     end
   end

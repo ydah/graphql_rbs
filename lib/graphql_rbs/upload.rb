@@ -26,9 +26,14 @@ module GraphqlRbs
     end
 
     # Clients call it before they read io. What was read before, for example by an earlier request, would be missing.
+    # An IO that cannot be read fails here, and not as an error of the connection.
     #: -> void
     def rewind
-      @io.rewind if @io.respond_to?(:rewind)
+      return unless @io.respond_to?(:rewind)
+
+      @io.rewind
+      @io.read(1)
+      @io.rewind
     rescue Errno::ESPIPE # a pipe, which can be read only once
       nil
     end

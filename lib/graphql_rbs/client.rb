@@ -44,10 +44,18 @@ module GraphqlRbs
     end
 
     # Returns what the block returns for every item. HTTP and Faraday send the operations that the blocks execute with
-    # the client they get in one request.
+    # the client they get in one request. Here they go to post one by one, but the blocks take turns in the same way.
     #: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
-    def batch(items, &)
-      items.each_entry.map { |item| yield(self, item) } # map alone would drop the index of each_with_index
+    def batch(items, &block)
+      rounds = Rounds.new(lambda do |calls|
+        calls.map do |document, operation_name, variables|
+          post(document, operation_name, variables)
+        rescue StandardError => e
+          e
+        end
+      end)
+      client = Batched.new(->(document, name, variables) { rounds.ask([document, name, variables]) })
+      rounds.run(items) { |item| block.call(client, item) }
     end
 
     # What batch gives to its blocks.
@@ -65,34 +73,21 @@ module GraphqlRbs
 
     private
 
-    # Runs every item's block in a fiber, and yields the payloads of all of them together, for the block to send. The
-    # fibers block, because a scheduler must not resume them.
+    # A batch that sends the payloads of a round together. The block transfers them.
     #: [T, R] (
     #|   Enumerable[T] items, ^(Client, T) -> R receiver
     #| ) { (Array[Hash[String, untyped]]) -> [Integer, String, Hash[String, String]] } -> Array[R]
     def batched(items, receiver, &)
-      client = Batched.new(lambda do |document, operation_name, variables|
-        exchange(payload(document, operation_name, variables)) { |payload| Fiber.yield(payload) }
-      end)
-      fibers = items.each_entry.map { |item| Fiber.new(blocking: true) { receiver.call(client, item) } }
-      in_rounds(fibers) do |payloads|
+      rounds = Rounds.new(lambda do |payloads|
         status, body, headers = yield(payloads)
         parse_batch(payloads.size, status, body, headers)
-      end
-    end
-
-    # Each fiber waits in post until the others have come to a post or to their end. Then the block gets the payloads,
-    # and the fibers go on with the responses it returns. Returns what the fibers do.
-    #: (Array[Fiber] fibers) { (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]] } -> Array[untyped]
-    def in_rounds(fibers, &)
-      results = fibers.map(&:resume) #: Array[untyped]
-      until (waiting = fibers.each_index.select { |index| fibers[index]&.alive? }).empty?
-        responses = yield(waiting.map { |index| results[index] })
-        waiting.zip(responses) { |index, response| results[index] = fibers[index]&.resume(response) }
-      end
-      results
-    ensure
-      fibers.each { |fiber| fiber.kill if fiber.alive? } # runs the ensure clauses of the blocks after an error
+      rescue StandardError => e
+        Array.new(payloads.size, e)
+      end)
+      client = Batched.new(lambda do |document, operation_name, variables|
+        exchange(payload(document, operation_name, variables)) { |payload| rounds.ask(payload) }
+      end)
+      rounds.run(items) { |item| receiver.call(client, item) }
     end
 
     #: (Integer size, Integer status, String body, Hash[String, String] headers) -> Array[Hash[String, untyped]]
@@ -142,13 +137,13 @@ module GraphqlRbs
       return yield(payload) unless @persisted_queries && (document = payload["query"])
 
       persisted = { "version" => 1, "sha256Hash" => Digest::SHA256.hexdigest(document) }
-      named = payload.merge("extensions" => { "persistedQuery" => persisted })
+      named = payload.merge("extensions" => { **payload["extensions"].to_h, "persistedQuery" => persisted })
       return yield(named) if form(payload) # some files can be read only once
 
       response = yield(named.except("query"))
       case response["errors"]&.first&.fetch("message")
       when "PersistedQueryNotFound" then yield(named)
-      when "PersistedQueryNotSupported"
+      when "PersistedQueryNotSupported", "No query string was present" # the latter from graphql-ruby on its own
         @persisted_queries = false
         yield(payload)
       else response

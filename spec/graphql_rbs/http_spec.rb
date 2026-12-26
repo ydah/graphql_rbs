@@ -65,7 +65,17 @@ RSpec.describe GraphqlRbs::HTTP do
     end
 
     it "stops for a server that does not support it" do
-      expect(sent(error["PersistedQueryNotSupported"], ok, ok, calls: 2)).to eq([named.except("query"), plain, plain])
+      ["PersistedQueryNotSupported", "No query string was present"].each do |message|
+        expect(sent(error[message], ok, ok, calls: 2)).to eq([named.except("query"), plain, plain])
+      end
+    end
+
+    it "keeps the extensions of a payload that a subclass makes" do
+      traced = Class.new(described_class) { def payload(*) = super.merge("extensions" => { "trace" => 1 }) }
+      serve(ok) do |url, requests|
+        traced.new(url, persisted_queries: true).post(document, "Q", {})
+        expect(JSON.parse(requests.first.last)["extensions"]).to match("trace" => 1, "persistedQuery" => Hash)
+      end
     end
 
     it "does not send an operation again that has other errors" do
@@ -154,6 +164,14 @@ RSpec.describe GraphqlRbs::HTTP do
     serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
       described_class.new(url).post("{ a }", "Q", { "f" => GraphqlRbs::Upload.new(reader, filename: "a.txt") })
       expect(requests.first.last).to include("\r\n\r\ncontent\r\n")
+    end
+  end
+
+  it "does not take a file that cannot be read for a failed connection" do
+    Dir.mktmpdir do |dir|
+      upload = GraphqlRbs::Upload.new(File.new(dir))
+      expect { described_class.new("http://127.0.0.1:1").post("{ a }", "Q", { "f" => upload }) }
+        .to raise_error(Errno::EISDIR)
     end
   end
 
@@ -299,7 +317,7 @@ RSpec.describe GraphqlRbs::HTTP do
     end
 
     after do
-      @servers.each do |server, thread|
+      @servers&.each do |server, thread|
         server.close
         thread.join(5)
       end
@@ -324,6 +342,54 @@ RSpec.describe GraphqlRbs::HTTP do
       [client, GraphqlRbs::Client.new].each do |any|
         expect(any.batch(%w[a b].each_with_index) { |_batch, (item, index)| [item, index] }).to eq([["a", 0], ["b", 1]])
       end
+    end
+
+    # Both clients have to behave in the same way, or a test with StubClient would hide what happens with HTTP.
+    [["HTTP", ->(url) { described_class.new(url) }],
+     ["a client that sends one by one", lambda { |url|
+       Class.new(GraphqlRbs::Client) { define_method(:post) { |*call| GraphqlRbs::HTTP.new(url).post(*call) } }.new
+     }]].each do |name, build|
+      it "raises a failed request where the blocks of #{name} wait for it, so that they can roll back" do
+        client = build.call("http://127.0.0.1:1/")
+        ended = []
+        block = lambda do |batch, n|
+          number.call(batch, n)
+          ended << [n, :committed]
+        rescue GraphqlRbs::ConnectionError
+          ended << [n, :rolled_back]
+          raise if n == 3
+
+          "rescued #{n}"
+        end
+        expect(client.batch([1, 2], &block)).to eq(["rescued 1", "rescued 2"])
+        expect { client.batch([3, 4], &block) }.to raise_error(GraphqlRbs::ConnectionError)
+        expect(ended).to eq((1..4).map { |n| [n, :rolled_back] })
+      end
+
+      it "raises an error of one block in the others, for #{name}" do
+        ended = []
+        expect do
+          build.call("http://127.0.0.1:1/").batch([1, 2]) do |batch, n|
+            raise ArgumentError, "no 2" if n == 2
+
+            number.call(batch, n)
+            ended << :committed
+          rescue ArgumentError => e
+            ended << [n, e.message]
+            n == 1 ? number.call(batch, n) : raise # the operation is not sent any more
+          end
+        end.to raise_error(ArgumentError, "no 2")
+        expect(ended).to eq([[2, "no 2"], [1, "no 2"]])
+      end
+    end
+
+    it "answers an operation that a block runs in a fiber or a thread of its own" do
+      client, batches = serve_batches(&double)
+      results = client.batch([1, 2].lazy) do |batch, n|
+        [Enumerator.new { |y| y << number.call(batch, n) }.next, Thread.new { number.call(batch, n * 10) }.value]
+      end
+      expect(results).to eq([[2, 20], [4, 40]])
+      expect(batches.map(&:size)).to eq([1] * 4)
     end
 
     it "sends one request for each round when blocks go on with what they got" do

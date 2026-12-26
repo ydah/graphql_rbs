@@ -103,7 +103,6 @@ module GraphqlRbs
     private
 
     def batched: [T, R] (Enumerable[T] items, ^(Client, T) -> R receiver) { (Array[Hash[String, untyped]]) -> [Integer, String, Hash[String, String]] } -> Array[R]
-    def in_rounds: (Array[Fiber] fibers) { (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]] } -> Array[untyped]
     def parse_batch: (Integer size, Integer status, String body, Hash[String, String] headers) -> Array[Hash[String, untyped]]
     def parse_json: (String body) -> untyped
     def connecting: [T] () { () -> T } -> T
@@ -125,6 +124,20 @@ module GraphqlRbs
     def transfer: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> [Integer, String, Hash[String, String]]
     def post_form: (Hash[String, String | Upload] form) -> untyped
     def request: (untyped body, Hash[String, String] headers) -> untyped
+  end
+
+  class Rounds
+    @respond: ^(Array[untyped]) -> Array[untyped]
+    @fibers: Array[Fiber]
+    @failure: Exception?
+    def initialize: (^(Array[untyped]) -> Array[untyped] respond) -> void
+    def run: [T, R] (Enumerable[T] items) { (T) -> R } -> Array[R]
+    def ask: (untyped question) -> untyped
+
+    private
+
+    def resume: (Fiber fiber, untyped answer) -> untyped
+    def fail_block: (Fiber fiber, Exception error) -> void
   end
 
   class EventStream

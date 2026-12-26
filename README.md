@@ -223,9 +223,16 @@ end
 
 Execute the operations with the client that the block gets, not with your own. The server has to accept an array of operations: [graphql-transport](https://github.com/ydah/graphql-transport) does with `max_batch_size:`, and Apollo Server with `allowBatchedHttpRequests`. For more items than it takes at once, use `ids.each_slice(50).flat_map { |slice| client.batch(slice) { ... } }`. A server that refuses the batch raises an `HTTPError`. A batch can have [files](#file-uploads) if the server takes them there, as graphql-transport does.
 
-A block may execute a second operation with the result of the first: the second ones go together in another request. An error in a block ends the whole batch, so use `data` instead of `data!` to go on after GraphQL errors. Blocks take turns in fibers of their own, so with `isolation_level = :fiber` in Rails, read `Current.user` and the like before the batch.
+A block may execute a second operation with the result of the first: the second ones go together in another request. When a request fails, `execute` raises in every block that waits for it. An error that a block does not rescue ends the whole batch: it is raised in the other blocks too, whose operations are not sent any more. So use `data` instead of `data!` to go on after GraphQL errors.
 
-`GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` send batches, without calling their `post`. Any other client, such as `StubClient` in tests, runs the operations one after another.
+The blocks take turns, each in a fiber of its own:
+
+- Do not execute an operation inside a database transaction. By default all blocks in Rails share one connection, and so one transaction. Collect the results, and write them after the batch.
+- Leave a block with `next`. `break`, `return` and `throw` raise an error.
+- With `isolation_level = :fiber` in Rails, read `Current.user` and the like before the batch.
+- In a server that runs requests in fibers, such as Falcon, what else a block waits for, such as a query, holds up the other requests of the process.
+
+`GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` send batches, without calling their `post`. Any other client, such as `StubClient` in tests, sends the operations one after another, but its blocks take turns in the same way.
 
 #### File uploads
 
@@ -242,7 +249,7 @@ File.open("cat.png", "rb") do |file|
 end
 ```
 
-Give `filename:` for an IO without a path, such as a `StringIO`. Every request sends the whole file from its start, whatever was read of it before. The request has the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`, which graphql-transport and Apollo Server ask for. If your server asks for another one, set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
+Give `filename:` for an IO without a path, such as a `StringIO`. Every request sends the whole file from its start, whatever was read of it before. Put `f.request :retry` of faraday-retry before `f.request :multipart`, or it sends an empty file the second time. The request has the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`, which graphql-transport and Apollo Server ask for. If your server asks for another one, set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
 
 #### Subscriptions
 
@@ -279,7 +286,7 @@ client = GraphqlRbs::HTTP.new("https://example.com/graphql", persisted_queries: 
 client = GraphqlRbs::Faraday.new(connection, persisted_queries: true)
 ```
 
-It does so in the form of Apollo's [automatic persisted queries](https://www.apollographql.com/docs/apollo-server/performance/apq), so it also works without that file, with a server that remembers the documents it gets. When the server does not know a document, the client sends the request again with the document, and it stops asking a server that does not support persisted queries. A request with files has both the SHA-256 and the document, because some files, such as pipes, can be read only once. Subscriptions always send the document.
+It does so in the form of Apollo's [automatic persisted queries](https://www.apollographql.com/docs/apollo-server/performance/apq), so it also works without that file, with a server that remembers the documents it gets. When the server does not know a document, the client sends the request again with the document, and it stops asking a server that does not support persisted queries, if the server says so as Apollo Server or graphql-ruby does. A request with files has both the SHA-256 and the document, because some files, such as pipes, can be read only once. Subscriptions always send the document.
 
 For a server that wants another shape, override `payload`, which `HTTP` and `Faraday` share:
 

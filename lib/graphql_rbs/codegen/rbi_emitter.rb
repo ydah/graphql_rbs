@@ -4,6 +4,8 @@ module GraphqlRbs
   module Codegen
     # Sorbet signatures that do not depend on its experimental RBS comments.
     class RbiEmitter
+      include Layout
+
       GENERICS = %w[Array Hash Set Range Enumerable Enumerator Class].freeze
       LITERALS = { String => "String", Symbol => "Symbol", Integer => "Integer", true => "TrueClass",
                    false => "FalseClass" }.freeze
@@ -63,16 +65,9 @@ module GraphqlRbs
       private
 
       def file(source, lines)
-        nested = @config.namespace.split("::").reverse.reduce(lines) do |inner, name|
-          ["module #{name}", *indent(inner), "end"]
-        end
-        ["# typed: strict", "#{RubyEmitter::HEADER}#{" from #{source}" if source}. DO NOT EDIT.", "", *nested,
-         ""].join("\n")
+        text(["# typed: strict", "#{RubyEmitter::HEADER}#{" from #{source}" if source}. DO NOT EDIT.", "", *nest(lines),
+              ""])
       end
-
-      def indent(lines) = lines.map { |l| l.empty? ? l : "  #{l}" }
-
-      def body(blocks) = indent(blocks.each_with_index.flat_map { |b, i| i.zero? ? b : ["", *b] })
 
       def short(const) = const.split("::").last
 

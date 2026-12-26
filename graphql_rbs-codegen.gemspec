@@ -19,7 +19,7 @@ Gem::Specification.new do |spec|
   spec.metadata["rubygems_mfa_required"] = "true"
 
   spec.files = Dir["lib/graphql_rbs-codegen.rb", "lib/graphql_rbs/codegen.rb", "lib/graphql_rbs/codegen/**/*.rb",
-                   "exe/graphql-rbs"]
+                   "exe/graphql-rbs", "LICENSE.txt"]
   spec.bindir = "exe"
   spec.executables = ["graphql-rbs"]
   spec.require_paths = ["lib"]

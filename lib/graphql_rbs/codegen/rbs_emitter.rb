@@ -3,6 +3,8 @@
 module GraphqlRbs
   module Codegen
     class RbsEmitter
+      include Layout
+
       FROM_H = "(Hash[String, untyped] h)"
 
       def initialize(config)
@@ -13,8 +15,8 @@ module GraphqlRbs
         files = {}
         types = program.types.map { |t| type(t) }
         fragments = program.fragments.map { |f| fragment(f) }
-        files["types.rbs"] = file(nil, ["module Types", *blocks(types), "end"]) if types.any?
-        files["fragments.rbs"] = file(nil, ["module Fragments", *blocks(fragments), "end"]) if fragments.any?
+        files["types.rbs"] = file(nil, ["module Types", *body(types), "end"]) if types.any?
+        files["fragments.rbs"] = file(nil, ["module Fragments", *body(fragments), "end"]) if fragments.any?
         program.operations.each { |op| files["#{op.file}.rbs"] = file(op.source, operation(op)) }
         files
       end
@@ -22,15 +24,8 @@ module GraphqlRbs
       private
 
       def file(source, lines)
-        nested = @config.namespace.split("::").reverse.reduce(lines) do |inner, name|
-          ["module #{name}", *indent(inner), "end"]
-        end
-        ["#{RubyEmitter::HEADER}#{" from #{source}" if source}. DO NOT EDIT.", "", *nested, ""].join("\n")
+        text(["#{RubyEmitter::HEADER}#{" from #{source}" if source}. DO NOT EDIT.", "", *nest(lines), ""])
       end
-
-      def indent(lines) = lines.map { |l| l.empty? ? l : "  #{l}" }
-
-      def blocks(list) = indent(list.each_with_index.flat_map { |b, i| i.zero? ? b : ["", *b] })
 
       def members(nested, lines) = indent([*nested.flat_map { |n| [*n, ""] }, *lines])
 

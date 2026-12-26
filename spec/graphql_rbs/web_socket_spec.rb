@@ -122,7 +122,7 @@ RSpec.describe GraphqlRbs::WebSocket do
     ["{oops", "[1]", "{}", { "type" => "next" }, { "type" => "next", "payload" => { "data" => [1] } },
      { "type" => "error" }, { "type" => "error", "payload" => { "message" => "no" } }].each do |message|
       client, = serve { |m| m["type"] == "subscribe" ? message : ack }
-      expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the server sent an invalid message: /)
+      expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the server sent an invalid message: ./)
     end
   end
 

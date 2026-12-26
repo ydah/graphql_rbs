@@ -164,8 +164,14 @@ RSpec.describe GraphqlRbs::Codegen do
         File.write(path, "#{File.read(path)}# edited\n")
       end
       _, out, = cli("check", "-c", config)
-      expect(out.scan("-# edited").size).to eq(1)
+      expect([out.scan("-# edited").size, out.scan("differs: ").size]).to eq([1, 1])
       expect(out).to start_with("--- gen/user_query.rb (on disk)").and end_with("differs: sig/gen/user_query.rbs\n")
+    end
+
+    Dir[File.expand_path("../../test/typecheck/cases/*", __dir__)].each do |dir|
+      it "finds the files that the type checkers accept for #{File.basename(dir)}" do
+        expect(cli("check", "-c", File.join(dir, "graphql_rbs.yml")).first(2)).to eq([0, ""])
+      end
     end
 
     it "reports missing and stale generated files, and generate removes only stale generated files" do
@@ -395,11 +401,14 @@ RSpec.describe GraphqlRbs::Codegen do
       {
         "type Query { a: }" => /\A:1:14: field a has no type\z/,
         "type Query { a(b: ): Int }" => /\A:1:16: b has no type\z/,
+        'type Query { a: Int @deprecated(reason: "old") b: }' => /\A:1:\d+: field b has no type\z/,
+        "type Query { a(b: Int @nope): Int }" => /\A:1:\d+: directive @nope is not defined\z/,
         # Older versions of graphql-ruby count the column from the start of the file.
         "type Query { a: Int }\ntype User @key(id: 1) { id: ID }" => /\A:2:\d+: directive @key is not defined\z/,
         "type Query { a(b: Query): Int }" => /\A: invalid schema: Invalid input type for Query.a.b/
       }.each do |sdl, message|
         error = error_for({ "user.graphql" => query }, sdl)
+        expect(error).to start_with("#{@dir}/schema.graphql:")
         expect(error.delete_prefix("#{@dir}/schema.graphql")).to match(message)
       end
     end

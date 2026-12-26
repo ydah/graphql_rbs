@@ -12,6 +12,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        graphql: [released, main]
     env:
       SORBET_VERSION: '>= 0'
 
@@ -23,6 +27,9 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
+      - name: Use the development version of graphql-ruby
+        if: matrix.graphql == 'main'
+        run: echo 'gem "graphql", github: "rmosolgo/graphql-ruby", branch: "master"' >> Gemfile
       - name: Install the latest gems
         run: |
           rm Gemfile.lock

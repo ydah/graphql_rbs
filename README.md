@@ -193,15 +193,15 @@ rescue GraphqlRbs::OperationError => e
 end
 ```
 
-To log or measure every operation, override `post` (and `batch`, if you use [batches](#batches), which do not call it):
+When ActiveSupport::Notifications is loaded, as in Rails, `HTTP` and `Faraday` publish `request.graphql_rbs` for every request, for logs and metrics:
 
 ```ruby
-class GitHubHTTP < GraphqlRbs::HTTP
-  def post(document, operation_name, variables)
-    ActiveSupport::Notifications.instrument("operation.github", operation: operation_name) { super }
-  end
+ActiveSupport::Notifications.subscribe("request.graphql_rbs") do |event|
+  Rails.logger.info("#{event.payload[:operations].join(", ")}: #{event.payload[:status]} in #{event.duration.round} ms")
 end
 ```
+
+Its payload has the names of the `operations` (several for a [batch](#batches)), the HTTP `status`, and the number of GraphQL `errors` in the response. A request that raised, such as a `ConnectionError`, has the `exception` of ActiveSupport too, and lacks what it did not get to. Documents and variables are not in it. Subscriptions publish nothing.
 
 To use Faraday's middleware and adapters, pass a connection whose URL is the endpoint:
 

@@ -103,6 +103,8 @@ module GraphqlRbs
     private
 
     def batched: [T, R] (Enumerable[T] items, ^(Client, T) -> R receiver) { (Array[Hash[String, untyped]]) -> [Integer, String, Hash[String, String]] } -> Array[R]
+    def deliver: (untyped payload) { (untyped) -> [Integer, String, Hash[String, String]] } -> untyped
+    def instrument: (Hash[Symbol, untyped] event) { (Hash[Symbol, untyped]) -> untyped } -> untyped
     def parse_batch: (Integer size, Integer status, String body, Hash[String, String] headers) -> Array[Hash[String, untyped]]
     def parse_json: (String body) -> untyped
     def connecting: [T] () { () -> T } -> T

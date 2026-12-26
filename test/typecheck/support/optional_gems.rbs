@@ -23,3 +23,9 @@ module Faraday
     end
   end
 end
+
+module ActiveSupport
+  module Notifications
+    def self.instrument: (String name, Hash[Symbol, untyped] payload) { (Hash[Symbol, untyped]) -> untyped } -> untyped
+  end
+end

@@ -28,3 +28,10 @@ class Fiber
   sig { returns(Fiber) }
   def kill; end
 end
+
+module ActiveSupport
+  module Notifications
+    sig { params(name: String, payload: T::Hash[Symbol, T.untyped], block: T.proc.params(payload: T::Hash[Symbol, T.untyped]).returns(T.untyped)).returns(T.untyped) }
+    def self.instrument(name, payload, &block); end
+  end
+end

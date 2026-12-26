@@ -5,6 +5,7 @@ source "https://rubygems.org"
 gemspec name: "graphql_rbs"
 gemspec name: "graphql_rbs-codegen"
 
+gem "activesupport"
 gem "bigdecimal"
 gem "faraday"
 gem "faraday-multipart"

@@ -162,6 +162,11 @@ module GraphqlRbs
       operations = take_uploads(payload, [], paths.compare_by_identity)
       return if paths.empty?
 
+      # The second one would be empty, because the first one has read the IO to its end.
+      if paths.keys.uniq { |upload| upload.io.object_id }.size < paths.size
+        raise ArgumentError, "two uploads of one request share an IO; use one GraphqlRbs::Upload in both places"
+      end
+
       paths.each_key(&:rewind)
       map = paths.values.each_with_index.to_h { |places, i| [i.to_s, places] }
       files = paths.keys.each_with_index.to_h { |upload, i| [i.to_s, upload] }

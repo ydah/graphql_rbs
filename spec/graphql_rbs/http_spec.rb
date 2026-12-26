@@ -140,6 +140,13 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "refuses two uploads of one IO, the second of which would be empty" do
+    io = StringIO.new("content")
+    files = %w[a b].map { |name| GraphqlRbs::Upload.new(io, filename: name) }
+    expect { described_class.new("http://127.0.0.1:1").post("{ a }", "Q", { "f" => files }) }
+      .to raise_error(ArgumentError, /share an IO/)
+  end
+
   it "sends what a pipe has, which cannot be rewound" do
     reader, writer = IO.pipe
     writer << "content"

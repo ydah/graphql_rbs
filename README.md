@@ -61,7 +61,7 @@ The runtime includes these coders. Each one loads the library it needs on first 
 | `GraphqlRbs::Scalars::BigDecimal` | `BigDecimal` (add `bigdecimal` to your Gemfile on Ruby 3.4 and later) |
 | `GraphqlRbs::Scalars::Passthrough` | the JSON value as is |
 
-A coder of your own is any class with `self.decode(json_value)` and `self.encode(value)`.
+A coder of your own is any class with `self.decode(json_value)` and `self.encode(value)`. For Steep, write signatures of the class and of the type it decodes to, as for the rest of your code.
 
 ### 2. Generate, and check in CI
 
@@ -110,7 +110,7 @@ output:
 Rails.autoloaders.main.ignore(Rails.root.join("app/clients/git_hub_client/index.rb"))
 ```
 
-`bin/rails zeitwerk:check` names an operation that needs an inflection, such as `HTMLPage`. Scalar coders may live in `app` too. If you use `index.rb` in a Rails app, keep the files out of `app`, and out of `lib` unless `config.autoload_lib` ignores their directory. Otherwise the app does not boot in production.
+`bin/rails zeitwerk:check` names an operation that needs an inflection, such as `HTMLPage`, or `String_`, which `generate` warns that it renamed. Scalar coders may live in `app` too. If you use `index.rb` in a Rails app, keep the files out of `app`, and out of `lib` unless `config.autoload_lib` ignores their directory. Otherwise the app does not boot in production.
 
 Then call an operation:
 
@@ -221,7 +221,7 @@ users = client.batch(ids) do |batch, id|
 end
 ```
 
-Execute the operations with the client that the block gets, not with your own. The server has to accept an array of operations: [graphql-transport](https://github.com/ydah/graphql-transport) does with `max_batch_size:`, and Apollo Server with `allowBatchedHttpRequests`. For more items than it takes at once, use `ids.each_slice(50).flat_map { |slice| client.batch(slice) { ... } }`. A server that refuses the batch raises an `HTTPError`.
+Execute the operations with the client that the block gets, not with your own. The server has to accept an array of operations: [graphql-transport](https://github.com/ydah/graphql-transport) does with `max_batch_size:`, and Apollo Server with `allowBatchedHttpRequests`. For more items than it takes at once, use `ids.each_slice(50).flat_map { |slice| client.batch(slice) { ... } }`. A server that refuses the batch raises an `HTTPError`. Send files on their own, as many servers, graphql-transport among them, take none in a batch.
 
 A block may execute a second operation with the result of the first: the second ones go together in another request. An error in a block ends the whole batch, so use `data` instead of `data!` to go on after GraphQL errors. Blocks take turns in fibers of their own, so with `isolation_level = :fiber` in Rails, read `Current.user` and the like before the batch.
 
@@ -242,7 +242,7 @@ File.open("cat.png", "rb") do |file|
 end
 ```
 
-Give `filename:` for an IO without a path, such as a `StringIO`. An upload is read once, so build a new one to send the file again. The request has the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`, which graphql-transport and Apollo Server ask for. If your server asks for another one, set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
+Give `filename:` for an IO without a path, such as a `StringIO`. Every request sends the whole file from its start, whatever was read of it before. The request has the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`, which graphql-transport and Apollo Server ask for. If your server asks for another one, set it in `headers`. A Faraday connection needs the faraday-multipart gem and its middleware, `f.request :multipart`.
 
 #### Subscriptions
 
@@ -279,7 +279,7 @@ client = GraphqlRbs::HTTP.new("https://example.com/graphql", persisted_queries: 
 client = GraphqlRbs::Faraday.new(connection, persisted_queries: true)
 ```
 
-It does so in the form of Apollo's [automatic persisted queries](https://www.apollographql.com/docs/apollo-server/performance/apq), so it also works without that file, with a server that remembers the documents it gets. When the server does not know a document, the client sends the request again with the document, and it stops asking a server that does not support persisted queries. A request with files has both the SHA-256 and the document, because files can be read only once. Subscriptions always send the document.
+It does so in the form of Apollo's [automatic persisted queries](https://www.apollographql.com/docs/apollo-server/performance/apq), so it also works without that file, with a server that remembers the documents it gets. When the server does not know a document, the client sends the request again with the document, and it stops asking a server that does not support persisted queries. A request with files has both the SHA-256 and the document, because some files, such as pipes, can be read only once. Subscriptions always send the document.
 
 For a server that wants another shape, override `payload`, which `HTTP` and `Faraday` share:
 

@@ -80,7 +80,8 @@ module GraphqlRbs
     attr_reader io: untyped
     attr_reader filename: String
     attr_reader content_type: String
-    def initialize: (untyped io, ?filename: String, ?content_type: String) -> void
+    def initialize: (untyped io, ?filename: String?, ?content_type: String) -> void
+    def rewind: () -> void
     def to_json: (*untyped) -> String
   end
 

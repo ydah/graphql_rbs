@@ -129,6 +129,32 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "sends a whole file again, whatever was read of it before" do
+    io = StringIO.new("content")
+    file = GraphqlRbs::Upload.new(io, filename: "a.txt")
+    io.read(3)
+    serve(["200 OK", '{"data":{"a":1}}'], ["200 OK", '{"data":{"a":1}}']) do |url, requests|
+      client = described_class.new(url)
+      [file, GraphqlRbs::Upload.new(io, filename: "a.txt")].each { |upload| client.post("{ a }", "Q", { "f" => upload }) }
+      expect(requests.map(&:last)).to all(include("\r\n\r\ncontent\r\n"))
+    end
+  end
+
+  it "sends what a pipe has, which cannot be rewound" do
+    reader, writer = IO.pipe
+    writer << "content"
+    writer.close
+    serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
+      described_class.new(url).post("{ a }", "Q", { "f" => GraphqlRbs::Upload.new(reader, filename: "a.txt") })
+      expect(requests.first.last).to include("\r\n\r\ncontent\r\n")
+    end
+  end
+
+  it "asks for the name of a file without a path" do
+    expect { GraphqlRbs::Upload.new(StringIO.new) }
+      .to raise_error(ArgumentError, "give filename:, because the StringIO has no path")
+  end
+
   it "takes no content type that would add a header to the file's part" do
     expect { GraphqlRbs::Upload.new(StringIO.new, filename: "a", content_type: "text/plain\r\nX-A: 1") }
       .to raise_error(ArgumentError, /line break/)

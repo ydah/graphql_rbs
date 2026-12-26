@@ -148,8 +148,11 @@ module GraphqlRbs
     sig { returns(String) }
     def content_type; end
 
-    sig { params(io: T.untyped, filename: String, content_type: String).void }
-    def initialize(io, filename: T.unsafe(nil), content_type: T.unsafe(nil)); end
+    sig { params(io: T.untyped, filename: T.nilable(String), content_type: String).void }
+    def initialize(io, filename: nil, content_type: T.unsafe(nil)); end
+
+    sig { void }
+    def rewind; end
   end
 
   class Client

@@ -2,6 +2,7 @@
 
 ### Added
 
+- `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` publish `request.graphql_rbs` through ActiveSupport::Notifications, with the names of the operations, the status and the number of errors
 - `graphql-rbs generate --watch` generates again whenever an operation, the schema or the config changes
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
 - `GraphqlRbs::Faraday` sends operations through a Faraday connection

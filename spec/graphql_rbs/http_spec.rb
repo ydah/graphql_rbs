@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "active_support"
+require "active_support/notifications"
+require "faraday"
 require "json"
 require "socket"
 
@@ -35,6 +38,52 @@ RSpec.describe GraphqlRbs::HTTP do
       expect(head).to match(%r{^accept: application/graphql-response\+json, application/json\r$}i)
       expect(head).to match(%r{^content-type: application/json\r$}i)
       expect(requests.map { |h, _| h[/^authorization: (.*)\r$/i, 1] }).to eq(["Bearer t1", "Bearer t2"])
+    end
+  end
+
+  describe "request.graphql_rbs" do
+    ok = ["200 OK", '{"data":{"a":1}}']
+
+    # Returns the payloads of the events, without the objects of the errors.
+    def events(*responses)
+      seen = []
+      record = ->(_name, _start, _finish, _id, payload) { seen << payload.except(:exception_object) }
+      serve(*responses) do |url, _|
+        ActiveSupport::Notifications.subscribed(record, "request.graphql_rbs") { yield url }
+      end
+      seen
+    end
+
+    it "is published for a request, whichever client sends it" do
+      failed = ["400 Bad Request", '{"errors":[{"message":"x"},{"message":"y"}]}']
+      seen = events(ok, failed) do |url|
+        described_class.new(url).post("query Q { a }", "Q", { "secret" => 1 })
+        GraphqlRbs::Faraday.new(Faraday.new(url)).post("query R { a }", "R", {})
+      end
+      expect(seen).to eq([{ operations: ["Q"], status: 200, errors: 0 }, { operations: ["R"], status: 400, errors: 2 }])
+    end
+
+    it "is published once for a batch, and for each request that a persisted query takes" do
+      batch = ["200 OK", '[{"data":{"a":1}},{"errors":[{"message":"x"}]}]']
+      unknown = ["200 OK", '{"errors":[{"message":"PersistedQueryNotFound"}]}']
+      seen = events(batch, unknown, ok) do |url|
+        described_class.new(url).batch(%w[A B]) { |client, name| client.post("query #{name} { a }", name, {}) }
+        described_class.new(url, persisted_queries: true).post("query Q { a }", "Q", {})
+      end
+      expect(seen).to eq([{ operations: %w[A B], status: 200, errors: 1 },
+                          { operations: ["Q"], status: 200, errors: 1 }, { operations: ["Q"], status: 200, errors: 0 }])
+    end
+
+    it "has the error of a request that raised" do
+      seen = events(["502 Bad Gateway", "oops"]) do |url|
+        expect { described_class.new(url).post("query Q { a }", "Q", {}) }.to raise_error(GraphqlRbs::HTTPError)
+      end
+      expect(seen).to eq([{ operations: ["Q"], status: 502, exception: ["GraphqlRbs::HTTPError", "HTTP 502: oops"] }])
+    end
+
+    it "does not need ActiveSupport" do
+      hide_const("ActiveSupport")
+      serve(ok) { |url, _| expect(described_class.new(url).post("{ a }", "Q", {})).to eq({ "data" => { "a" => 1 } }) }
     end
   end
 

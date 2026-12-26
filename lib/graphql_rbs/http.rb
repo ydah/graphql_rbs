@@ -30,8 +30,7 @@ module GraphqlRbs
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
       exchange(payload(document, operation_name, variables)) do |payload|
-        status, body, headers = transfer(payload)
-        parse(status, body, headers)
+        deliver(payload) { |sent| transfer(sent) }
       end
     end
 

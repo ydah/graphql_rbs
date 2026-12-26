@@ -79,8 +79,7 @@ module GraphqlRbs
     #| ) { (Array[Hash[String, untyped]]) -> [Integer, String, Hash[String, String]] } -> Array[R]
     def batched(items, receiver, &)
       rounds = Rounds.new(lambda do |payloads|
-        status, body, headers = yield(payloads)
-        parse_batch(payloads.size, status, body, headers)
+        deliver(payloads, &)
       rescue StandardError => e
         Array.new(payloads.size, e)
       end)
@@ -88,6 +87,30 @@ module GraphqlRbs
         exchange(payload(document, operation_name, variables)) { |payload| rounds.ask(payload) }
       end)
       rounds.run(items) { |item| receiver.call(client, item) }
+    end
+
+    # Returns the response to a payload, or the responses to an array of them. The block transfers it. Publishes an
+    # event when ActiveSupport::Notifications is loaded.
+    #: (untyped payload) { (untyped) -> [Integer, String, Hash[String, String]] } -> untyped
+    def deliver(payload, &)
+      one = payload.is_a?(Hash)
+      payloads = one ? [payload] : payload #: Array[Hash[String, untyped]]
+      instrument({ operations: payloads.map { |sent| sent["operationName"] } }) do |event|
+        status, body, headers = yield(payload)
+        event[:status] = status
+        next parse(status, body, headers).tap { |response| event[:errors] = response["errors"].to_a.size } if one
+
+        parse_batch(payloads.size, status, body, headers).tap do |responses|
+          event[:errors] = responses.sum { |response| response["errors"].to_a.size }
+        end
+      end
+    end
+
+    #: (Hash[Symbol, untyped] event) { (Hash[Symbol, untyped]) -> untyped } -> untyped
+    def instrument(event, &)
+      return yield(event) unless defined?(::ActiveSupport::Notifications)
+
+      ::ActiveSupport::Notifications.instrument("request.graphql_rbs", event, &)
     end
 
     #: (Integer size, Integer status, String body, Hash[String, String] headers) -> Array[Hash[String, untyped]]

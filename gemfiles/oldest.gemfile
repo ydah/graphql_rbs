@@ -10,6 +10,7 @@ gem "graphql", "2.5.3"
 gem "json", "~> 2.0"
 gem "rbs", "4.0.0"
 
+gem "activesupport"
 gem "bigdecimal"
 gem "faraday"
 gem "faraday-multipart"

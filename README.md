@@ -221,7 +221,7 @@ users = client.batch(ids) do |batch, id|
 end
 ```
 
-Execute the operations with the client that the block gets, not with your own. The server has to accept an array of operations: [graphql-transport](https://github.com/ydah/graphql-transport) does with `max_batch_size:`, and Apollo Server with `allowBatchedHttpRequests`. For more items than it takes at once, use `ids.each_slice(50).flat_map { |slice| client.batch(slice) { ... } }`. A server that refuses the batch raises an `HTTPError`. Send files on their own, as many servers, graphql-transport among them, take none in a batch.
+Execute the operations with the client that the block gets, not with your own. The server has to accept an array of operations: [graphql-transport](https://github.com/ydah/graphql-transport) does with `max_batch_size:`, and Apollo Server with `allowBatchedHttpRequests`. For more items than it takes at once, use `ids.each_slice(50).flat_map { |slice| client.batch(slice) { ... } }`. A server that refuses the batch raises an `HTTPError`. A batch can have [files](#file-uploads) if the server takes them there, as graphql-transport does.
 
 A block may execute a second operation with the result of the first: the second ones go together in another request. An error in a block ends the whole batch, so use `data` instead of `data!` to go on after GraphQL errors. Blocks take turns in fibers of their own, so with `isolation_level = :fiber` in Rails, read `Current.user` and the like before the batch.
 

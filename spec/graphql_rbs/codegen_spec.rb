@@ -67,6 +67,13 @@ RSpec.describe GraphqlRbs::Codegen do
       .to eq({ "at" => "1..2", "any" => [["3..4", nil], nil], "filter" => { "within" => ["5..6"] } })
   end
 
+  it "takes the time that it needs to validate many operations" do
+    allow(Timeout).to receive(:timeout).and_wrap_original do |timeout, seconds, *rest, &block|
+      seconds ? raise(Timeout::Error) : timeout.call(seconds, *rest, &block)
+    end
+    expect(cli("generate", "-c", config)).to match([0, "", anything])
+  end
+
   it "warns where operations use something deprecated" do
     old = <<~GRAPHQL
       scalar Json

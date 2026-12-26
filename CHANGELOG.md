@@ -51,6 +51,7 @@
 
 ### Fixed
 
+- Generating failed with "Timeout on validation of query" when validating all operations took 3 seconds, as in a project with thousands of fragments or on a slow machine
 - `graphql-rbs --help` shows the commands, and `graphql-rbs --version` the version. They showed only the options, and an error
 - `graphql-rbs` names what is wrong with a schema: the line of a directive that is not defined, such as `@key`, or of a field without a type, and a JSON file that holds errors instead of a schema. It printed a backtrace
 - `graphql-rbs` warns about a scalar in the config that the schema does not have, such as a misspelled one, and refuses `-H` without a value. It ignored both

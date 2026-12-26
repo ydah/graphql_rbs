@@ -62,16 +62,16 @@ module GraphqlRbs
       # that includes a module nested in another fragment's includes the other fragment too.
       def self.dependency_order(fragments)
         includes = ->(node) { node.includes + node.children.flat_map(&includes) }
-        ordered = []
+        places = fragments.each_with_index.to_h { |fragment, i| [fragment.const, i] }
+        ordered = {}
         visit = lambda do |fragment|
-          next if ordered.include?(fragment)
+          next if ordered.key?(fragment.const)
 
-          needed = includes.call(fragment)
-          fragments.each { |other| visit.call(other) if needed.include?(other.const) }
-          ordered << fragment
+          places.values_at(*includes.call(fragment)).compact.uniq.sort.each { |i| visit.call(fragments[i]) }
+          ordered[fragment.const] = fragment
         end
         fragments.each(&visit)
-        ordered
+        ordered.values
       end
 
       # Clears override on the readers a fragment module declares with the type an included module already gives them.

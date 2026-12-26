@@ -83,6 +83,7 @@ module GraphqlRbs
       def load(path)
         schema = parse(path).extend(FieldCache)
         LEGACY_RULES.each { |rule| schema.public_send(rule, false) if schema.respond_to?(rule) }
+        schema.validate_timeout(nil) # it protects a server from its clients, and failed a project with many operations
         schema
       end
 

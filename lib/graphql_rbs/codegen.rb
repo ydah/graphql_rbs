@@ -39,6 +39,8 @@ module GraphqlRbs
       program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
       warnings = unknown_scalars(schema, config) + Deprecations.warnings(schema, document) + naming.warnings
       Output.new(files: emit(program, config), warnings: warnings)
+    rescue GraphQL::Schema::DuplicateNamesError => e # which graphql-ruby finds only when it needs the definition
+      raise Error, "#{config.schema}: #{e.duplicated_name} is defined twice"
     end
 
     def self.unknown_scalars(schema, config)

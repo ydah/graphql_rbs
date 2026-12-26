@@ -319,6 +319,13 @@ RSpec.describe GraphqlRbs::HTTP do
       expect(batches.size).to eq(1)
     end
 
+    it "gives the blocks all that an enumerator yields, such as an index" do
+      client, = serve_batches(&double)
+      [client, GraphqlRbs::Client.new].each do |any|
+        expect(any.batch(%w[a b].each_with_index) { |_batch, (item, index)| [item, index] }).to eq([["a", 0], ["b", 1]])
+      end
+    end
+
     it "sends one request for each round when blocks go on with what they got" do
       client, batches = serve_batches(&double)
       results = client.batch([1, 2, 3]) do |batch, n|

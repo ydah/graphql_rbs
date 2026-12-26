@@ -47,7 +47,7 @@ module GraphqlRbs
     # the client they get in one request.
     #: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
     def batch(items, &)
-      items.map { |item| yield(self, item) }
+      items.each_entry.map { |item| yield(self, item) } # map alone would drop the index of each_with_index
     end
 
     # What batch gives to its blocks.
@@ -74,7 +74,7 @@ module GraphqlRbs
       client = Batched.new(lambda do |document, operation_name, variables|
         exchange(payload(document, operation_name, variables)) { |payload| Fiber.yield(payload) }
       end)
-      fibers = items.map { |item| Fiber.new(blocking: true) { receiver.call(client, item) } }
+      fibers = items.each_entry.map { |item| Fiber.new(blocking: true) { receiver.call(client, item) } }
       in_rounds(fibers) do |payloads|
         status, body, headers = yield(payloads)
         parse_batch(payloads.size, status, body, headers)

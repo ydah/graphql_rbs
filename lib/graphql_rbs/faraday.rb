@@ -19,6 +19,14 @@ module GraphqlRbs
       end
     end
 
+    #: (
+    #|   String _document, String operation_name, Hash[String, untyped] _variables
+    #| ) { (Hash[String, untyped]) -> void } -> void
+    def stream(_document, operation_name, _variables, &)
+      raise ArgumentError, "#{self.class} does not run subscriptions, subscribe to #{operation_name} with a " \
+                           "GraphqlRbs::HTTP or a GraphqlRbs::WebSocket"
+    end
+
     #: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
     def batch(items, &block) = batched(items, block) { |payloads| transfer(payloads) }
 

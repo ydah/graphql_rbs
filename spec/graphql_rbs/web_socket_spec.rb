@@ -118,6 +118,11 @@ RSpec.describe GraphqlRbs::WebSocket do
     }
   end
 
+  it "names the client to use for a query" do
+    expect { described_class.new("ws://example.com").post("{ a }", "UserQuery", {}) }
+      .to raise_error(ArgumentError, /only runs subscriptions, send UserQuery with a GraphqlRbs::HTTP/)
+  end
+
   it "raises for a message that is not one of the protocol" do
     ["{oops", "[1]", "{}", { "type" => "next" }, { "type" => "next", "payload" => { "data" => [1] } },
      { "type" => "error" }, { "type" => "error", "payload" => { "message" => "no" } }].each do |message|

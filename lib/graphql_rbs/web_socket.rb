@@ -30,6 +30,11 @@ module GraphqlRbs
       @timeout = timeout
     end
 
+    #: (String _document, String operation_name, Hash[String, untyped] _variables) -> Hash[String, untyped]
+    def post(_document, operation_name, _variables)
+      raise ArgumentError, "#{self.class} only runs subscriptions, send #{operation_name} with a GraphqlRbs::HTTP"
+    end
+
     #: (
     #|   String document, String operation_name, Hash[String, untyped] variables
     #| ) { (Hash[String, untyped]) -> void } -> void

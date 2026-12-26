@@ -30,6 +30,11 @@ RSpec.describe GraphqlRbs::Faraday do
                                                "Accept" => "application/graphql-response+json, application/json")
   end
 
+  it "names the clients to use for a subscription" do
+    expect { client(200, "").stream("subscription { a }", "PostUpdated", {}) { nil } }
+      .to raise_error(ArgumentError, /does not run subscriptions, subscribe to PostUpdated with a GraphqlRbs::HTTP/)
+  end
+
   it "sends the operations of a batch in one request" do
     faraday = client(200, '[{"data":{"a":1}},{"data":{"a":2}}]')
     results = faraday.batch(%w[x y]) { |batch, id| batch.post("query Q { a }", "Q", { "id" => id })["data"]["a"] }

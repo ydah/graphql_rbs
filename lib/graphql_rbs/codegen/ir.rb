@@ -156,9 +156,11 @@ module GraphqlRbs
         end
 
         def check_operation_names(operations)
-          clash = operations.map(&:file).tally.find { |_, n| n > 1 }&.first ||
-                  operations.map(&:file).find { |f| %w[types fragments index].include?(f) }
-          raise Error, "operation names must map to distinct file names; #{clash}.rb is ambiguous" if clash
+          file, group = operations.group_by(&:file).find { |f, all| all[1] || %w[types fragments index].include?(f) }
+          return unless file
+
+          names = group.map { |operation| "#{operation.name} (#{operation.source})" }.join(" and ")
+          raise Error, "#{names} would be written to #{file}.rb#{", which the generator uses" if group.one?}"
         end
 
         # Names that differ only in the case of their first letter would define one class twice.

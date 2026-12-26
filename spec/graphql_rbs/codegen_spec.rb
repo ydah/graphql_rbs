@@ -22,7 +22,7 @@ RSpec.describe GraphqlRbs::Codegen do
 
   def project(dir, operations, schema_text, config = {})
     File.write(File.join(dir, "schema.graphql"), schema_text)
-    FileUtils.mkdir_p(File.join(dir, "ops"))
+    FileUtils.mkdir_p(File.join(dir, "ops/admin"))
     operations.each { |name, text| File.write(File.join(dir, "ops", name), text) }
     base = { "schema" => "schema.graphql", "documents" => ["ops/*.graphql"], "namespace" => "Api",
              "output" => { "ruby" => "gen", "rbs" => "sig/gen" } }
@@ -447,11 +447,11 @@ RSpec.describe GraphqlRbs::Codegen do
     end
 
     it "rejects operations that would be written to one file, or to one of the generator's own" do
-      ambiguous = "operation names must map to distinct file names; %s.rb is ambiguous"
       two = "query getUser { user(id: 1) { id } }\nquery GetUser { user(id: 1) { id } }\n"
-      expect(error_for({ "q.graphql" => two }, schema)).to eq(format(ambiguous, "get_user"))
-      expect(error_for({ "q.graphql" => "query Index { user(id: 1) { id } }\n" },
-                       schema)).to eq(format(ambiguous, "index"))
+      expect(error_for({ "q.graphql" => two }, schema))
+        .to eq("getUser (ops/q.graphql) and GetUser (ops/q.graphql) would be written to get_user.rb")
+      expect(error_for({ "q.graphql" => "query Index { user(id: 1) { id } }\n" }, schema))
+        .to eq("Index (ops/q.graphql) would be written to index.rb, which the generator uses")
     end
 
     it "rejects two variables or two input fields that map to the same Ruby name" do
@@ -464,6 +464,9 @@ RSpec.describe GraphqlRbs::Codegen do
 
     it "says which file is missing or cannot be read" do
       expect(error_for({}, schema)).to eq("no .graphql documents match ops/*.graphql")
+      expect(error_for({ "user.graphql" => query }, schema, "documents" => "ops/"))
+        .to eq("documents: ops/ is a directory; use ops/**/*.graphql")
+      expect(error_for({ "user.graphql" => query }, schema, "documents" => "ops/**/*")).to be_nil
       expect(error_for({ "user.graphql" => query }, schema, "schema" => "none.graphql"))
         .to eq("schema not found: #{@dir}/none.graphql")
       config = project(@dir, { "user.graphql" => query }, schema, "schema" => "ops")

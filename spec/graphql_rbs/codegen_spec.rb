@@ -143,6 +143,48 @@ RSpec.describe GraphqlRbs::Codegen do
     loader&.unregister
   end
 
+  describe "generate --watch" do
+    # The program itself, so that the signal reaches it. Yields what it writes.
+    def watch(config)
+      command = [RbConfig.ruby, "-W0", "-Ilib", "exe/graphql-rbs", "generate", "--watch", "-c", config]
+      IO.popen(command, err: %i[child out]) do |io|
+        io.timeout = 20
+        yield io
+      ensure
+        Process.kill(:INT, io.pid) # or a failed example would wait for it forever
+      end
+      Process.last_status.exitstatus
+    end
+
+    def generated = Dir.children(File.join(@dir, "gen")).sort - %w[index.rb types.rb fragments.rb]
+
+    def message(io) = io.each_line.find { |line| !line.start_with?("warning: ") }
+
+    it "follows the operations, the schema and the config, and goes on after a mistake" do
+      operation = File.join(@dir, "ops/user.graphql")
+      status = watch(config) do |io|
+        expect(message(io)).to match(/generated at/)
+        File.write(File.join(@dir, "ops/more.graphql"), "query More { user(id: 1) { id } }")
+        expect(message(io)).to match(/generated at/)
+        expect(generated).to eq(%w[more.rb user_query.rb])
+        File.write(operation, "query UserQuery { nope }")
+        expect(message(io)).to match(%r{\Agraphql-rbs: ops/user.graphql:1:19: Field 'nope' doesn't exist})
+        File.write(File.join(@dir, "schema.graphql"), schema.sub("type Query {", "type Query { nope: String"))
+        expect(message(io)).to match(/generated at/)
+        expect(File.read(File.join(@dir, "gen/user_query.rb"))).to include("nope")
+        File.write(config, "schema: [")
+        expect(message(io)).to match(/graphql-rbs: .*graphql_rbs.yml/)
+        project(@dir, { "user.graphql" => query }, schema, "namespace" => "Other")
+        message(io) until File.read(File.join(@dir, "gen/more.rb")).include?("module Other")
+      end
+      expect(status).to eq(0)
+    end
+
+    it "is not for other commands" do
+      expect(cli("check", "--watch", "-c", config)).to match([1, "", /\AUsage:/])
+    end
+  end
+
   describe "check" do
     it "exits 0 when the generated files are current and 1 with a diff when they are not" do
       expect(cli("generate", "-c", config).first).to eq(0)

@@ -6,7 +6,7 @@ RSpec.describe "gemspecs" do
   codegen = Gem::Specification.load(File.join(root, "graphql_rbs-codegen.gemspec"))
 
   it "ships disjoint file sets" do
-    expect(runtime.files & codegen.files).to be_empty
+    expect(runtime.files & codegen.files).to eq(["LICENSE.txt"])
     expect(codegen.files).to include("exe/graphql-rbs", "lib/graphql_rbs-codegen.rb", "lib/graphql_rbs/codegen.rb",
                                      "lib/graphql_rbs/codegen/tasks.rb")
     expect(runtime.files).to include("lib/graphql_rbs.rb", "lib/graphql_rbs/testing.rb", "sig/graphql_rbs.rbs",

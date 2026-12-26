@@ -109,6 +109,7 @@ module GraphqlRbs
     def parse_json: (String body) -> untyped
     def connecting: [T] () { () -> T } -> T
     def interruptible: (String operation_name, ^(Hash[String, untyped]) -> void receiver) { (^(Hash[String, untyped]) -> void) -> void } -> void
+    def credentials: (URI::Generic uri) -> Hash[String, String]
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def exchange: (Hash[String, untyped] payload) { (Hash[String, untyped]) -> Hash[String, untyped] } -> Hash[String, untyped]
     def form: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> Hash[String, String | Upload]?

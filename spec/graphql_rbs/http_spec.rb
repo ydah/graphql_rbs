@@ -41,6 +41,16 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "authenticates with the user and password of the URL, unless headers has something else" do
+    serve(*[["200 OK", '{"data":{}}']] * 2) do |url, requests|
+      url = url.sub("//", "//me:p%40s+s@")
+      described_class.new(url).post("{ a }", "Q", {})
+      described_class.new(url, headers: { "authorization" => "Bearer t" }).post("{ a }", "Q", {})
+      sent = requests.map { |head, _| head.scan(/^authorization: (.*)\r$/i).flatten }
+      expect(sent).to eq([["Basic #{["me:p@s+s"].pack("m0")}"], ["Bearer t"]])
+    end
+  end
+
   describe "request.graphql_rbs" do
     ok = ["200 OK", '{"data":{"a":1}}']
 

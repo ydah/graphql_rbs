@@ -68,7 +68,7 @@ module GraphqlRbs
     def build_request(payload)
       # Not the URI itself: older Net::HTTP versions rebuild its host from the Host header and break IPv6 ones.
       request = Net::HTTP::Post.new(@uri.request_uri)
-      HEADERS.each { |name, value| request[name] = value }
+      HEADERS.merge(credentials(@uri)).each { |name, value| request[name] = value }
       @headers.call.each { |name, value| request[name] = value }
       write_body(request, payload)
       request

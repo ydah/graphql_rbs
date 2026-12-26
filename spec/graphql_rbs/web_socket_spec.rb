@@ -100,6 +100,15 @@ RSpec.describe GraphqlRbs::WebSocket do
     expect(server.value.received.first).to eq({ "type" => "connection_init", "payload" => { "token" => "p" } })
   end
 
+  it "authenticates with the user and password of the URL, unless headers has something else" do
+    [[{}, "Basic #{["me:p@s+s"].pack("m0")}"],
+     [{ headers: { "authorization" => "Bearer t" } }, "Bearer t"]].each do |options, expected|
+      client, server = serve(host: "me:p%40s+s@localhost", **options) { [ack, complete] }
+      stream(client)
+      expect(server.value.env.select { |name, _| name.casecmp?("HTTP_AUTHORIZATION") }.values).to eq([expected])
+    end
+  end
+
   it "yields the errors of an operation the server rejects" do
     client, = serve do |m|
       m["type"] == "subscribe" ? { "id" => "1", "type" => "error", "payload" => [{ "message" => "no" }] } : ack

@@ -40,7 +40,7 @@ module GraphqlRbs
     #| ) { (Hash[String, untyped]) -> void } -> void
     def stream(document, operation_name, variables, &block)
       subscribe = { "id" => "1", "type" => "subscribe", "payload" => payload(document, operation_name, variables) }
-      headers = @headers.call
+      headers = { **@headers.call, **credentials(@uri) } # the driver keeps the first of two with the same name
       connection = connecting { Connection.new(@uri, headers, @timeout) }
       init = { "type" => "connection_init", "payload" => @connection_params.call }.compact
       interruptible(operation_name, block) do |receiver|
@@ -100,7 +100,7 @@ module GraphqlRbs
 
       #: (URI::Generic uri, Hash[String, String] headers, Numeric timeout) -> void
       def initialize(uri, headers, timeout)
-        @url = uri.to_s #: String
+        @url = uri.to_s.sub(%r{//[^/@]*@}, "//") #: String # or the driver would send what is in it undecoded
         @end_reason = "the connection was lost" #: String
         @end_code = nil #: Integer?
         @messages = [] #: Array[String]

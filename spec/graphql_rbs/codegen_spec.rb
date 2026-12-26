@@ -857,6 +857,11 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(File.read(File.join(@dir, "schema.graphql"))).to eq(GraphQL::Schema.from_definition(sdl).to_definition)
     end
 
+    it "keeps the password of the URL out of its errors" do
+      _, _, error = cli("schema", "fetch", "http://me:secret@127.0.0.1:1/", "-o", File.join(@dir, "schema.graphql"))
+      expect(error).to match(%r{\Agraphql-rbs: http://127\.0\.0\.1:1/: Failed to open TCP connection})
+    end
+
     it "writes JSON that loads as the same schema, and creates its directory" do
       output = File.join(@dir, "db", "schema.json")
       fetch(sdl, "-o", output)

@@ -177,6 +177,9 @@ RSpec.describe GraphqlRbs do
     it "decodes and encodes the bundled scalars" do
       time = GraphqlRbs::Scalars::ISO8601Time.decode("2026-01-02T03:04:05Z")
       expect([time.year, GraphqlRbs::Scalars::ISO8601Time.encode(time)]).to eq([2026, "2026-01-02T03:04:05Z"])
+      ["2026-01-02T03:04:05.120Z", "2026-01-02T03:04:05.123456+09:00", "2026-01-02T03:04:05.000000001Z"].each do |text|
+        expect(GraphqlRbs::Scalars::ISO8601Time.encode(GraphqlRbs::Scalars::ISO8601Time.decode(text))).to eq(text)
+      end
       date = GraphqlRbs::Scalars::ISO8601Date.decode("2026-01-02")
       expect([date.yday, GraphqlRbs::Scalars::ISO8601Date.encode(date)]).to eq([2, "2026-01-02"])
       expect(GraphqlRbs::Scalars::BigDecimal.encode(GraphqlRbs::Scalars::BigDecimal.decode("1.10"))).to eq("1.1")

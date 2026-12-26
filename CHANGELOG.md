@@ -52,6 +52,8 @@
 
 ### Fixed
 
+- `GraphqlRbs::Scalars::ISO8601Time` sends the fraction of a second. A time such as `12:00:00.123Z` came from the server and went back to it as `12:00:00Z`
+- `GraphqlRbs::HTTP` and `schema fetch` authenticate with the user and password of a URL such as `https://user:password@example.com/graphql`. They ignored them, and `GraphqlRbs::WebSocket` sent an escaped character such as `%40` as it is. The errors of `schema fetch` no longer show the password
 - Generating failed with "Timeout on validation of query" when validating all operations took 3 seconds, as in a project with thousands of fragments or on a slow machine
 - `graphql-rbs --help` shows the commands, and `graphql-rbs --version` the version. They showed only the options, and an error
 - `graphql-rbs` names what is wrong with a schema: the line of a directive that is not defined, such as `@key`, or of a field without a type, and a JSON file that holds errors instead of a schema. It printed a backtrace

@@ -17,8 +17,12 @@ module GraphqlRbs
         Time.new(text) # Sorbet only knows it with numbers
       end
 
+      # With the fraction of a second if there is one, in milli-, micro- or nanoseconds.
       #: (Time value) -> String
-      def self.encode(value) = value.iso8601
+      def self.encode(value)
+        nsec = value.nsec
+        value.iso8601([0, 3, 6].find { |digits| (nsec % (10**(9 - digits))).zero? } || 9)
+      end
     end
   end
 end

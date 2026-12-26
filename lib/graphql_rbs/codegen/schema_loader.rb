@@ -138,10 +138,10 @@ module GraphqlRbs
           raise Error, "introspection failed: #{response["errors"].map { |e| e["message"] }.join(", ")}"
         end
 
-        schema = parse_json(url, response)
+        schema = parse_json(url.sub(%r{//[^/]*@}, "//"), response)
         path.end_with?(".json") ? "#{JSON.pretty_generate(response)}\n" : schema.to_definition
       rescue HTTPError, ConnectionError, ArgumentError, URI::InvalidURIError => e
-        raise Error, "#{url}: #{e.message}"
+        raise Error, "#{url}: #{e.message}".gsub(%r{//[^/\s]*@}, "//") # without a user and a password
       end
 
       def capabilities(client)

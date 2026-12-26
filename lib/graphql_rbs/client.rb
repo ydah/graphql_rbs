@@ -147,6 +147,14 @@ module GraphqlRbs
       raise StreamInterrupted, "the connection of #{operation_name} was lost: #{e.message}"
     end
 
+    # What a browser or curl sends for a URL with a user and a password.
+    #: (URI::Generic uri) -> Hash[String, String]
+    def credentials(uri)
+      userinfo = uri.userinfo or return {}
+      decoder = URI #: untyped # Sorbet does not know the method
+      { "Authorization" => "Basic #{[decoder.decode_uri_component(userinfo)].pack("m0")}" }
+    end
+
     # The request body. Override it for a server that takes another shape, such as persisted documents.
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def payload(document, operation_name, variables)

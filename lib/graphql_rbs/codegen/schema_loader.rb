@@ -67,10 +67,21 @@ module GraphqlRbs
       end
       private_constant :Mistakes
 
+      # graphql-ruby goes through a type's ancestors for every lookup, and a loaded schema does not change.
+      module FieldCache
+        def get_field(parent, name, *)
+          return super unless parent.is_a?(Module)
+
+          fields = ((@field_cache ||= {}.compare_by_identity)[parent] ||= {})
+          fields.fetch(name) { fields[name] = super }
+        end
+      end
+      private_constant :FieldCache
+
       module_function
 
       def load(path)
-        schema = parse(path)
+        schema = parse(path).extend(FieldCache)
         LEGACY_RULES.each { |rule| schema.public_send(rule, false) if schema.respond_to?(rule) }
         schema
       end

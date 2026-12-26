@@ -234,20 +234,22 @@ module GraphqlRbs
     end
 
     class StubClient < Client
-      @responses: Hash[String, ^(Hash[String, untyped]) -> Array[Hash[String, untyped]]]
+      @responses: Hash[String, ^(Hash[String, untyped]) -> Array[untyped]]
       @calls: Hash[String, Array[Hash[String, untyped]]]
       def initialize: () -> void
       def stub: (
         untyped operation, ?data: Hash[untyped, untyped]?, ?errors: Array[Hash[untyped, untyped]]?,
         ?extensions: Hash[untyped, untyped]?
       ) ?{ (Hash[String, untyped]) -> Hash[untyped, untyped] } -> void
-      def stub_events: (untyped operation, *Hash[untyped, untyped] events) -> void
+      def stub_events: (
+        untyped operation, *(Hash[untyped, untyped] | Exception) events
+      ) ?{ (Hash[String, untyped]) -> Array[Hash[untyped, untyped] | Exception] } -> void
       def calls: (untyped operation) -> Array[Hash[String, untyped]]
 
       private
 
-      def check: (untyped operation, Array[Hash[untyped, untyped]] events) -> Array[Hash[String, untyped]]
-      def record: (String document, String operation_name, Hash[String, untyped] variables) -> Array[Hash[String, untyped]]
+      def check: (untyped operation, Array[Hash[untyped, untyped] | Exception] events) -> Array[untyped]
+      def record: (String document, String operation_name, Hash[String, untyped] variables) -> Array[untyped]
     end
   end
 

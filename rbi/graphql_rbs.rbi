@@ -255,8 +255,17 @@ module GraphqlRbs
       end
       def stub(operation, data: nil, errors: nil, extensions: nil, &answer); end
 
-      sig { params(operation: T.untyped, events: T::Hash[T.untyped, T.untyped]).void }
-      def stub_events(operation, *events); end
+      sig do
+        params(
+          operation: T.untyped,
+          events: T.any(T::Hash[T.untyped, T.untyped], Exception),
+          answer: T.nilable(
+            T.proc.params(arg0: T::Hash[String, T.untyped])
+             .returns(T::Array[T.any(T::Hash[T.untyped, T.untyped], Exception)])
+          )
+        ).void
+      end
+      def stub_events(operation, *events, &answer); end
 
       sig { params(operation: T.untyped).returns(T::Array[T::Hash[String, T.untyped]]) }
       def calls(operation); end

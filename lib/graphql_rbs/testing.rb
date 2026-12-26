@@ -91,7 +91,7 @@ module GraphqlRbs
       #: -> void
       def initialize
         super
-        @responses = {} #: Hash[String, ^(Hash[String, untyped]) -> Array[Hash[String, untyped]]]
+        @responses = {} #: Hash[String, ^(Hash[String, untyped]) -> Array[untyped]]
         @calls = {} #: Hash[String, Array[Hash[String, untyped]]]
       end
 
@@ -109,10 +109,15 @@ module GraphqlRbs
       end
 
       # Registers what a subscription yields, in order: hashes with data, errors and extensions, checked like stub's.
-      #: (untyped operation, *Hash[untyped, untyped] events) -> void
-      def stub_events(operation, *events)
+      # An exception among them, such as a StreamInterrupted, is raised at its place. A block answers every
+      # subscription instead: it gets the variables as they would be sent, and returns an array of the same.
+      #: (
+      #|   untyped operation, *(Hash[untyped, untyped] | Exception) events
+      #| ) ?{ (Hash[String, untyped]) -> Array[Hash[untyped, untyped] | Exception] } -> void
+      def stub_events(operation, *events, &answer)
         responses = check(operation, events)
-        @responses[operation.const_get(:DOCUMENT)] = ->(_variables) { responses }
+        @responses[operation.const_get(:DOCUMENT)] =
+          answer ? ->(variables) { check(operation, answer.call(variables)) } : ->(_variables) { responses }
       end
 
       # The variables of every call of the operation, as they would be sent.
@@ -120,26 +125,37 @@ module GraphqlRbs
       def calls(operation) = @calls.fetch(operation.const_get(:DOCUMENT), [])
 
       #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
-      def post(document, operation_name, variables) = record(document, operation_name, variables).fetch(0)
+      def post(document, operation_name, variables)
+        stream(document, operation_name, variables) { |response| return response }
+        raise ArgumentError, "no response is stubbed for #{operation_name}"
+      end
 
       #: (
       #|   String document, String operation_name, Hash[String, untyped] variables
       #| ) { (Hash[String, untyped]) -> void } -> void
-      def stream(document, operation_name, variables, &)
-        record(document, operation_name, variables).each(&)
+      def stream(document, operation_name, variables, &block)
+        record(document, operation_name, variables).each do |event|
+          raise event if event.is_a?(Exception)
+
+          block.call(event)
+        end
       end
 
       private
 
-      #: (untyped operation, Array[Hash[untyped, untyped]] events) -> Array[Hash[String, untyped]]
+      #: (untyped operation, Array[Hash[untyped, untyped] | Exception] events) -> Array[untyped]
       def check(operation, events)
-        JSON.parse(JSON.generate(events)).each do |response|
+        events.map do |event|
+          next event if event.is_a?(Exception)
+
+          response = JSON.parse(JSON.generate(event)) #: Hash[String, untyped]
           operation.const_get(:Data).from_h(response["data"]) if response["data"]
           GraphqlRbs::Error.list(response["errors"])
+          response
         end
       end
 
-      #: (String document, String operation_name, Hash[String, untyped] variables) -> Array[Hash[String, untyped]]
+      #: (String document, String operation_name, Hash[String, untyped] variables) -> Array[untyped]
       def record(document, operation_name, variables)
         answer = @responses.fetch(document) { raise ArgumentError, "no response is stubbed for #{operation_name}" }
         (@calls[document] ||= []) << variables

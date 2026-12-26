@@ -2,6 +2,7 @@
 
 ### Added
 
+- `StubClient#stub_events` takes exceptions among the events, and a block that answers every subscription, to test what happens when a connection is lost
 - `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` publish `request.graphql_rbs` through ActiveSupport::Notifications, with the names of the operations, the status and the number of errors
 - `graphql-rbs generate --watch` generates again whenever an operation, the schema or the config changes
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections

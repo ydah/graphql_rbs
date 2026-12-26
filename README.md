@@ -276,7 +276,13 @@ client = GraphqlRbs::WebSocket.new("wss://example.com/graphql/ws", timeout: 60, 
 
 `connection_params` is what the server receives with `connection_init`, and like `headers` it can be a Hash or a proc. A server that refuses the client closes the connection, so `subscribe` raises `StreamInterrupted` for that too. Its `code` is the WebSocket close code, such as 4403 for "Forbidden" (`nil` when the connection was lost without one). Look at it before you subscribe again. Every subscription opens a connection of its own. While your block runs, the client does not answer the server's pings, and a server may close the connection for that, so hand slow work to a queue or another thread.
 
-In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields.
+In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields. An exception among the events is raised at its place, and a block answers every subscription anew. Together they test what your code does when the connection is lost:
+
+```ruby
+lost = GraphqlRbs::StreamInterrupted.new("the connection was lost")
+answers = [[{ data: first }, lost], [{ data: second }]]
+client.stub_events(GitHubClient::PostUpdated) { |variables| answers.shift }
+```
 
 #### Persisted documents
 

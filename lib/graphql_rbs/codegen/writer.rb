@@ -18,9 +18,9 @@ module GraphqlRbs
 
       def write(output)
         planned = plan(output)
-        planned.each do |path, content|
-          next if File.exist?(path) && File.read(path, encoding: "UTF-8") == content
-
+        changed = planned.reject { |path, content| File.exist?(path) && File.read(path, encoding: "UTF-8") == content }
+        verify_syntax!(changed)
+        changed.each do |path, content|
           FileUtils.mkdir_p(File.dirname(path))
           tmp = "#{path}.#{Process.pid}.tmp"
           File.write(tmp, content)
@@ -43,6 +43,25 @@ module GraphqlRbs
       end
 
       private
+
+      # A syntax error here is a generator bug; fail before anything is written.
+      def verify_syntax!(files)
+        files.each do |path, content|
+          message = File.extname(path) == ".rbs" ? rbs_error(content) : ruby_error(path, content)
+          raise Error, "generated #{relative(path)} is not valid: #{message}" if message
+        end
+      end
+
+      def ruby_error(path, content)
+        Prism.parse(content).errors.first.message if path.end_with?(".rb", ".rbi") && Prism.parse_failure?(content)
+      end
+
+      def rbs_error(content)
+        RBS::Parser.parse_signature(content)
+        nil
+      rescue RBS::ParsingError => e
+        e.message
+      end
 
       def plan(output)
         dirs = { "ruby" => @config.ruby_out, "rbs" => @config.rbs_out, "rbi" => @config.rbi_out, "persisted" => "",

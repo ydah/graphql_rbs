@@ -47,7 +47,6 @@ module GraphqlRbs
 
     def self.emit(program, config)
       files = { "ruby" => RubyEmitter.new(config).emit(program), "rbs" => RbsEmitter.new(config).emit(program) }
-      verify_syntax!(files)
       files["rbi"] = RbiEmitter.new(config).emit(program) if config.rbi_out
       files["persisted"] = { config.persisted_documents => persisted(program) } if config.persisted_documents
       files["testing"] = { config.testing => TestingEmitter.new(config).emit(program) } if config.testing
@@ -58,19 +57,6 @@ module GraphqlRbs
     def self.persisted(program)
       documents = program.operations.map(&:document)
       "#{JSON.pretty_generate(documents.to_h { |d| [Digest::SHA256.hexdigest(d), d] })}\n"
-    end
-
-    # A syntax error here is a generator bug; fail before anything is written.
-    def self.verify_syntax!(files)
-      files["ruby"].each do |name, source|
-        result = Prism.parse(source)
-        raise Error, "generated #{name} is not valid Ruby: #{result.errors.first.message}" if result.failure?
-      end
-      files["rbs"].each do |name, source|
-        RBS::Parser.parse_signature(source)
-      rescue RBS::ParsingError => e
-        raise Error, "generated #{name} is not valid RBS: #{e.message}"
-      end
     end
   end
 end

@@ -143,6 +143,17 @@ RSpec.describe GraphqlRbs::Codegen do
     loader&.unregister
   end
 
+  it "writes nothing when one of the files is not valid" do
+    writer = GraphqlRbs::Codegen::Writer.new(GraphqlRbs::Codegen::Config.load(config))
+    good = { "ruby" => { "a.rb" => "A = 1\n" }, "rbs" => { "a.rbs" => "A: Integer\n" } }
+    { "ruby" => "b.rb", "rbs" => "b.rbs" }.each do |kind, name|
+      files = good.merge(kind => { **good[kind], name => "class\n" })
+      expect { writer.write(GraphqlRbs::Codegen::Output.new(files:, warnings: [])) }
+        .to raise_error(GraphqlRbs::Codegen::Error, /\Agenerated .*#{name} is not valid: /)
+    end
+    expect(Dir.children(@dir)).to contain_exactly("graphql_rbs.yml", "ops", "schema.graphql")
+  end
+
   describe "generate --watch" do
     # The program itself, so that the signal reaches it. Yields what it writes.
     def watch(config)

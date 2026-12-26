@@ -49,6 +49,8 @@ module GraphqlRbs
         end
       end
 
+      def schema_path = File.expand_path(schema, root)
+
       # A misspelled key would leave its default in place without a word.
       def self.verify_keys(raw, fail_with)
         unknown = raw.keys - CONFIG_KEYS

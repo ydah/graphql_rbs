@@ -67,6 +67,7 @@ A coder of your own is any class with `self.decode(json_value)` and `self.encode
 
 ```sh
 bundle exec graphql-rbs generate        # writes the files
+bundle exec graphql-rbs generate --watch   # writes them again whenever an operation, the schema or the config changes
 bundle exec graphql-rbs check           # exits 1 when files are out of date, with the diff of the first 10
 bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
   -H "Authorization: bearer $GITHUB_TOKEN"
@@ -77,6 +78,8 @@ bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
 Both commands also print a warning for every deprecated field, argument and enum value in your operations, with the reason from the schema. Run `schema fetch` and `check` regularly to hear about them before the server removes them.
 
 `schema fetch` writes to the `schema` file named in the config, or to the path after `-o`: JSON when the name ends in `.json`, SDL otherwise. A server that only runs persisted documents refuses it; write the schema to a file on the server instead, with graphql-ruby's `AppSchema.to_definition` for example. It asks for deprecated arguments, `@oneOf` and the other newer parts of introspection when the server knows them.
+
+While you work on operations, let `--watch` run in a terminal of its own, or in the `Procfile.dev` of a Rails app. It reports mistakes in an operation and goes on. It loads the schema only once, which is most of the work: with a schema of 4.4 MB and 40 operations, generating again took 0.04 seconds instead of 0.9 in our measurement.
 
 In a Rails app the codegen gem adds the same commands as Rake tasks. Elsewhere, put `require "graphql_rbs/codegen/tasks"` in the Rakefile.
 

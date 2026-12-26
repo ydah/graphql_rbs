@@ -2,6 +2,7 @@
 
 ### Added
 
+- `graphql-rbs generate --watch` generates again whenever an operation, the schema or the config changes
 - `GraphqlRbs::HTTP.new(url, keep_alive: seconds)` reuses connections
 - `GraphqlRbs::Faraday` sends operations through a Faraday connection
 - `output.rbi` in the config writes RBI files, so that Sorbet needs no experimental options

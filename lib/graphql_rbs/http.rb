@@ -30,11 +30,13 @@ module GraphqlRbs
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
       exchange(payload(document, operation_name, variables)) do |payload|
-        request = build_request(payload)
-        response = connecting { send_request(request) }
-        parse(response.code.to_i, response.body.to_s, response.each_header.to_h)
+        status, body, headers = transfer(payload)
+        parse(status, body, headers)
       end
     end
+
+    #: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
+    def batch(items, &block) = batched(items, block) { |payloads| transfer(payloads) }
 
     # Runs a subscription over Server-Sent Events, in the "distinct connections mode" of the graphql-sse protocol. It
     # takes a connection of its own. timeout is how long the server may stay silent, comments included.
@@ -56,7 +58,14 @@ module GraphqlRbs
 
     private
 
-    #: (Hash[String, untyped] payload) -> Net::HTTPRequest
+    #: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> [Integer, String, Hash[String, String]]
+    def transfer(payload)
+      request = build_request(payload)
+      response = connecting { send_request(request) }
+      [response.code.to_i, response.body.to_s, response.each_header.to_h]
+    end
+
+    #: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> Net::HTTPRequest
     def build_request(payload)
       # Not the URI itself: older Net::HTTP versions rebuild its host from the Host header and break IPv6 ones.
       request = Net::HTTP::Post.new(@uri.request_uri)
@@ -66,7 +75,7 @@ module GraphqlRbs
       request
     end
 
-    #: (Net::HTTPRequest request, Hash[String, untyped] payload) -> void
+    #: (Net::HTTPRequest request, Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> void
     def write_body(request, payload)
       form = form(payload)
       return request.body = JSON.generate(payload) unless form

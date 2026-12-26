@@ -43,7 +43,65 @@ module GraphqlRbs
       raise NotImplementedError, "#{self.class}#stream"
     end
 
+    # Returns what the block returns for every item. HTTP and Faraday send the operations that the blocks execute with
+    # the client they get in one request.
+    #: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
+    def batch(items, &)
+      items.map { |item| yield(self, item) }
+    end
+
+    # What batch gives to its blocks.
+    class Batched < Client
+      #: (^(String, String, Hash[String, untyped]) -> Hash[String, untyped] post) -> void
+      def initialize(post)
+        super()
+        @post = post
+      end
+
+      #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
+      def post(document, operation_name, variables) = @post.call(document, operation_name, variables)
+    end
+    private_constant :Batched
+
     private
+
+    # Runs every item's block in a fiber, and yields the payloads of all of them together, for the block to send. The
+    # fibers block, because a scheduler must not resume them.
+    #: [T, R] (
+    #|   Enumerable[T] items, ^(Client, T) -> R receiver
+    #| ) { (Array[Hash[String, untyped]]) -> [Integer, String, Hash[String, String]] } -> Array[R]
+    def batched(items, receiver, &)
+      client = Batched.new(lambda do |document, operation_name, variables|
+        exchange(payload(document, operation_name, variables)) { |payload| Fiber.yield(payload) }
+      end)
+      fibers = items.map { |item| Fiber.new(blocking: true) { receiver.call(client, item) } }
+      in_rounds(fibers) do |payloads|
+        status, body, headers = yield(payloads)
+        parse_batch(payloads.size, status, body, headers)
+      end
+    end
+
+    # Each fiber waits in post until the others have come to a post or to their end. Then the block gets the payloads,
+    # and the fibers go on with the responses it returns. Returns what the fibers do.
+    #: (Array[Fiber] fibers) { (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]] } -> Array[untyped]
+    def in_rounds(fibers, &)
+      results = fibers.map(&:resume) #: Array[untyped]
+      until (waiting = fibers.each_index.select { |index| fibers[index]&.alive? }).empty?
+        responses = yield(waiting.map { |index| results[index] })
+        waiting.zip(responses) { |index, response| results[index] = fibers[index]&.resume(response) }
+      end
+      results
+    ensure
+      fibers.each { |fiber| fiber.kill if fiber.alive? } # runs the ensure clauses of the blocks after an error
+    end
+
+    #: (Integer size, Integer status, String body, Hash[String, String] headers) -> Array[Hash[String, untyped]]
+    def parse_batch(size, status, body, headers)
+      json = parse_json(body)
+      return json if json.is_a?(Array) && json.size == size && json.all? { |response| graphql?(response) }
+
+      raise HTTPError.new(status, body, headers)
+    end
 
     #: [T] () { () -> T } -> T
     def connecting(&)
@@ -98,7 +156,7 @@ module GraphqlRbs
     end
 
     # The fields of the GraphQL multipart request specification, in order, or nil when there is no file to send.
-    #: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
+    #: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> Hash[String, String | Upload]?
     def form(payload)
       paths = {} #: Hash[Upload, Array[String]]
       operations = take_uploads(payload, [], paths.compare_by_identity)
@@ -125,14 +183,17 @@ module GraphqlRbs
     # A GraphQL-over-HTTP server may answer 4xx with a well-formed GraphQL body; that body is the result.
     #: (Integer status, String body, ?Hash[String, String] headers) -> Hash[String, untyped]
     def parse(status, body, headers = {})
-      json = begin
-        JSON.parse(body)
-      rescue JSON::ParserError
-        nil
-      end
+      json = parse_json(body)
       return json if graphql?(json)
 
       raise HTTPError.new(status, body, headers)
+    end
+
+    #: (String body) -> untyped
+    def parse_json(body)
+      JSON.parse(body)
+    rescue JSON::ParserError
+      nil
     end
 
     # Gateways and REST APIs also answer with data or errors, but in other shapes, such as {"errors":"Not signed in"}.

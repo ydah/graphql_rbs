@@ -190,7 +190,7 @@ rescue GraphqlRbs::OperationError => e
 end
 ```
 
-To log or measure every operation, override `post`:
+To log or measure every operation, override `post` (and `batch`, if you use [batches](#batches), which do not call it):
 
 ```ruby
 class GitHubHTTP < GraphqlRbs::HTTP
@@ -210,6 +210,22 @@ client = GraphqlRbs::Faraday.new(connection)
 The middleware sees Faraday's own errors, such as `Faraday::ConnectionFailed`, and your code gets a `GraphqlRbs::ConnectionError` with that error as its `cause`. Leave out `response :raise_error`: it raises Faraday's errors for a status that `HTTPError` stands for, and also when the body holds GraphQL errors. faraday-retry does not retry a `POST` unless its `methods:` option includes `:post`, and then it also sends mutations again.
 
 For any other transport, subclass `GraphqlRbs::Client` and implement `post(document, operation_name, variables)`.
+
+#### Batches
+
+`batch` sends the operations for all items of a list in one request, and returns what the block returns for each, in order:
+
+```ruby
+users = client.batch(ids) do |batch, id|
+  GitHubClient::UserQuery.execute(batch, id: id).data!.user
+end
+```
+
+Execute the operations with the client that the block gets, not with your own. The server has to accept an array of operations: [graphql-transport](https://github.com/ydah/graphql-transport) does with `max_batch_size:`, and Apollo Server with `allowBatchedHttpRequests`. For more items than it takes at once, use `ids.each_slice(50).flat_map { |slice| client.batch(slice) { ... } }`. A server that refuses the batch raises an `HTTPError`.
+
+A block may execute a second operation with the result of the first: the second ones go together in another request. An error in a block ends the whole batch, so use `data` instead of `data!` to go on after GraphQL errors. Blocks take turns in fibers of their own, so with `isolation_level = :fiber` in Rails, read `Current.user` and the like before the batch.
+
+`GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` send batches, without calling their `post`. Any other client, such as `StubClient` in tests, runs the operations one after another.
 
 #### File uploads
 

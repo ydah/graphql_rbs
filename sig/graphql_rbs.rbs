@@ -92,14 +92,24 @@ module GraphqlRbs
     def initialize: (?persisted_queries: bool) -> void
     def post: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def stream: (String document, String operation_name, Hash[String, untyped] variables) { (Hash[String, untyped]) -> void } -> void
+    def batch: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
+
+    class Batched < Client
+      @post: ^(String, String, Hash[String, untyped]) -> Hash[String, untyped]
+      def initialize: (^(String, String, Hash[String, untyped]) -> Hash[String, untyped] post) -> void
+    end
 
     private
 
+    def batched: [T, R] (Enumerable[T] items, ^(Client, T) -> R receiver) { (Array[Hash[String, untyped]]) -> [Integer, String, Hash[String, String]] } -> Array[R]
+    def in_rounds: (Array[Fiber] fibers) { (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]] } -> Array[untyped]
+    def parse_batch: (Integer size, Integer status, String body, Hash[String, String] headers) -> Array[Hash[String, untyped]]
+    def parse_json: (String body) -> untyped
     def connecting: [T] () { () -> T } -> T
     def interruptible: (String operation_name, ^(Hash[String, untyped]) -> void receiver) { (^(Hash[String, untyped]) -> void) -> void } -> void
     def payload: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def exchange: (Hash[String, untyped] payload) { (Hash[String, untyped]) -> Hash[String, untyped] } -> Hash[String, untyped]
-    def form: (Hash[String, untyped] payload) -> Hash[String, String | Upload]?
+    def form: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> Hash[String, String | Upload]?
     def take_uploads: (untyped value, Array[String | Integer] path, Hash[Upload, Array[String]] paths) -> untyped
     def parse: (Integer status, String body, ?Hash[String, String] headers) -> Hash[String, untyped]
     def graphql?: (untyped json) -> bool
@@ -111,7 +121,7 @@ module GraphqlRbs
 
     private
 
-    def send_payload: (Hash[String, untyped] payload) -> Hash[String, untyped]
+    def transfer: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> [Integer, String, Hash[String, String]]
     def post_form: (Hash[String, String | Upload] form) -> untyped
     def request: (untyped body, Hash[String, String] headers) -> untyped
   end
@@ -145,8 +155,9 @@ module GraphqlRbs
     private
 
     # untyped rather than Net::HTTP, so that users need not add net-http to their Steepfile.
-    def build_request: (Hash[String, untyped] payload) -> untyped
-    def write_body: (untyped request, Hash[String, untyped] payload) -> void
+    def transfer: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> [Integer, String, Hash[String, String]]
+    def build_request: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> untyped
+    def write_body: (untyped request, Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> void
     def event_stream?: (untyped response) -> bool
     def read_stream: (untyped response, String operation_name) { (Hash[String, untyped]) -> void } -> void
     def send_request: (untyped request) -> untyped

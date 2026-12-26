@@ -19,3 +19,12 @@ module Faraday
     end
   end
 end
+
+# Sorbet's own definition lacks these.
+class Fiber
+  sig { params(blocking: T::Boolean, storage: T.untyped, block: T.untyped).void }
+  def initialize(blocking: false, storage: true, &block); end
+
+  sig { returns(Fiber) }
+  def kill; end
+end

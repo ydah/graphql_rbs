@@ -35,7 +35,7 @@ documents:
   - app/graphql/github/**/*.graphql
 namespace: GitHubClient              # required
 output:
-  ruby: lib/generated/github_client
+  ruby: generated/github_client      # in Rails, not in a directory that it autoloads; see Call the generated code
   rbs: sig/generated/github_client
   rbi: sorbet/rbi/github_client      # optional; see Sorbet
 autoload: true                       # optional; load an operation when it is first used. See Call the generated code
@@ -76,7 +76,7 @@ bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
 
 Both commands also print a warning for every deprecated field, argument and enum value in your operations, with the reason from the schema. Run `schema fetch` and `check` regularly to hear about them before the server removes them.
 
-`schema fetch` writes to the `schema` file named in the config, or to the path after `-o`: JSON when the name ends in `.json`, SDL otherwise. It asks for deprecated arguments, `@oneOf` and the other newer parts of introspection when the server knows them.
+`schema fetch` writes to the `schema` file named in the config, or to the path after `-o`: JSON when the name ends in `.json`, SDL otherwise. A server that only runs persisted documents refuses it; write the schema to a file on the server instead, with graphql-ruby's `AppSchema.to_definition` for example. It asks for deprecated arguments, `@oneOf` and the other newer parts of introspection when the server knows them.
 
 In a Rails app the codegen gem adds the same commands as Rake tasks. Elsewhere, put `require "graphql_rbs/codegen/tasks"` in the Rakefile.
 
@@ -86,14 +86,14 @@ bin/rails graphql_rbs:check
 bin/rails "graphql_rbs:schema:fetch[https://api.github.com/graphql]" HEADER="Authorization: bearer $GITHUB_TOKEN"
 ```
 
-Set `CONFIG` to use a config file other than `graphql_rbs.yml`.
+For a config file other than `graphql_rbs.yml`, pass `-c PATH` to the commands, or set `CONFIG` for the Rake tasks.
 
 ### 3. Call the generated code
 
 Load the generated code through its `index.rb`:
 
 ```ruby
-require_relative "lib/generated/github_client/index"
+require_relative "generated/github_client/index"
 ```
 
 It loads every operation, which took 360 ms and 86 MB for 1,000 operations in our measurement. With `autoload: true` in the config it loads each one when it is first used, which suits tests, consoles and command-line tools. A server that forks can load them all before it does, so that its processes share the memory: `GitHubClient.constants.each { |name| GitHubClient.const_get(name) }`.
@@ -301,7 +301,7 @@ end
 ```ruby
 require "graphql_rbs/testing"
 
-client = GraphqlRbs::Testing::StubClient.new
+client = GraphqlRbs::Testing::StubClient.new # the generated code has to be loaded too, through its index.rb
 client.stub(GitHubClient::ActorQuery, data: { actor: { __typename: "Bot", id: "1", name: "ci", owner: nil } })
 
 GitHubClient::ActorQuery.execute(client, id: "1").data!.actor

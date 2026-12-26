@@ -329,7 +329,7 @@ documents:
   - app/graphql_clients/github/**/*.graphql
 namespace: GitHubClient
 output:
-  ruby: lib/generated/github_client
+  ruby: generated/github_client
   rbs: sig/generated/github_client
   rbi: sorbet/rbi/github_client # 省略できる。Sorbet 用の RBI を書き出す
 autoload: false            # true なら index.rb が autoload を使う

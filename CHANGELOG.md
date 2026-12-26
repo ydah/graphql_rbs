@@ -34,6 +34,8 @@
 - `GraphqlRbs::OperationError` is the parent of all errors that an operation raises
 - A subscription whose connection is lost always raises `GraphqlRbs::StreamInterrupted`. It raised `EOFError`, `Errno::ECONNRESET` or `Net::ReadTimeout`, depending on the transport and on how the connection ended
 - File uploads have the headers `GraphQL-Require-Preflight` and `Apollo-Require-Preflight`. Servers such as graphql-transport and Apollo Server refused them
+- A misspelled coder of `GraphqlRbs::Scalars` in the config is an error of `generate` and `check`. It failed only when a response had a value for it
+- A query over `GraphqlRbs::WebSocket` and a subscription over `GraphqlRbs::Faraday` raise an `ArgumentError` that names the client to use. A `NotImplementedError` passes a `rescue => e`
 - `graphql-rbs check` prints the diff of the first 10 changed files and names the others. After a change to all of 2,000 files it took most of its time to print 300,000 lines
 - Decoding a response is about twice as fast: error paths are built only when decoding fails. `from_h` no longer takes a path argument
 - `GraphqlRbs::Scalars::ISO8601Time` decodes a time in UTC without 13 temporary objects. A response of 100 issues with one time each decodes in about 30% less time

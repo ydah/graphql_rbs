@@ -452,6 +452,9 @@ RSpec.describe GraphqlRbs::Codegen do
         { "scalars" => { "Date" => { "coder" => coder } } } => "scalars.Date needs both coder and type",
         { "scalars" => { "Date" => { "type" => "Date" } } } => "scalars.Date needs both coder and type",
         { "scalars" => { "Date" => coder } } => "scalars.Date needs both coder and type",
+        { "scalars" => { "Date" => { "coder" => "GraphqlRbs::Scalars::ISO8601DateTime", "type" => "Time" } } } =>
+          "scalars.Date.coder: there is no GraphqlRbs::Scalars::ISO8601DateTime, " \
+          "only BigDecimal, ISO8601Date, ISO8601Time, Passthrough",
         { "scalars" => ["Date"] } => "scalars must be a mapping",
         { "output" => "gen" } => "output must be a mapping",
         { "output" => out.merge("rbi" => 1) } => "output.rbi must be a path",

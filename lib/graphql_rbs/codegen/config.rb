@@ -75,6 +75,14 @@ module GraphqlRbs
           %w[ruby rbs].reject { |key| raw.dig("output", key) }.map { |key| "output.#{key}" }
       end
 
+      # A coder of the application is not loaded here, but a misspelled one of the runtime would fail only on a value.
+      def self.verify_coder(scalar, coder, fail_with)
+        name = coder[/\A(?:::)?GraphqlRbs::Scalars::(.+)\z/, 1]
+        return if name.nil? || Scalars.constants.map(&:to_s).include?(name)
+
+        fail_with.call("scalars.#{scalar}.coder: there is no #{coder}, only #{Scalars.constants.sort.join(", ")}")
+      end
+
       def self.parse_scalars(raw, fail_with)
         raw.to_h do |name, spec|
           unless spec.is_a?(Hash) && spec["coder"] && spec["type"]
@@ -83,6 +91,7 @@ module GraphqlRbs
           unknown = spec.keys - %w[coder type sample]
           fail_with.call("unknown key(s): #{unknown.map { |key| "scalars.#{name}.#{key}" }.join(", ")}") if unknown.any?
 
+          verify_coder(name, spec["coder"].to_s, fail_with)
           type = spec["type"].to_s
           [name, { coder: spec["coder"].to_s, type: type.include?("|") ? "(#{type})" : type,
                    sample: spec["sample"] }]

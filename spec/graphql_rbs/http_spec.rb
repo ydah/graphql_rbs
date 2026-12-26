@@ -63,6 +63,13 @@ RSpec.describe GraphqlRbs::HTTP do
       expect(seen).to eq([{ operations: ["Q"], status: 200, errors: 0 }, { operations: ["R"], status: 400, errors: 2 }])
     end
 
+    it "has no errors for a server that sends false for them" do
+      seen = events(["200 OK", '{"data":{"a":1},"errors":false}']) do |url|
+        expect(described_class.new(url).post("query Q { a }", "Q", {})["data"]).to eq("a" => 1)
+      end
+      expect(seen.first[:errors]).to eq(0)
+    end
+
     it "is published once for a batch, and for each request that a persisted query takes" do
       batch = ["200 OK", '[{"data":{"a":1}},{"errors":[{"message":"x"}]}]']
       unknown = ["200 OK", '{"errors":[{"message":"PersistedQueryNotFound"}]}']

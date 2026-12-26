@@ -98,10 +98,10 @@ module GraphqlRbs
       instrument({ operations: payloads.map { |sent| sent["operationName"] } }) do |event|
         status, body, headers = yield(payload)
         event[:status] = status
-        next parse(status, body, headers).tap { |response| event[:errors] = response["errors"].to_a.size } if one
+        next parse(status, body, headers).tap { |response| event[:errors] = (response["errors"] || []).size } if one
 
         parse_batch(payloads.size, status, body, headers).tap do |responses|
-          event[:errors] = responses.sum { |response| response["errors"].to_a.size }
+          event[:errors] = responses.sum { |response| (response["errors"] || []).size }
         end
       end
     end

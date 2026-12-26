@@ -23,6 +23,8 @@ module GraphqlRbs
         raise Error, "#{path}: #{e.message}; put the value in quotes"
       rescue Psych::SyntaxError => e
         raise Error, e.message # which has the path
+      rescue Psych::Exception => e
+        raise Error, "#{path}: #{e.message}"
       end
 
       def self.parse(raw, path)
@@ -85,6 +87,12 @@ module GraphqlRbs
         fail_with.call("scalars.#{scalar}.coder: there is no #{coder}, only #{Scalars.constants.sort.join(", ")}")
       end
 
+      def self.rbs_type?(text)
+        !RBS::Parser.parse_type(text, require_eof: true).nil?
+      rescue RBS::ParsingError
+        false
+      end
+
       def self.parse_scalars(raw, fail_with)
         raw.to_h do |name, spec|
           unless spec.is_a?(Hash) && spec["coder"] && spec["type"]
@@ -95,6 +103,7 @@ module GraphqlRbs
 
           verify_coder(name, spec["coder"].to_s, fail_with)
           type = spec["type"].to_s
+          fail_with.call("scalars.#{name}.type: #{type} is not an RBS type") unless rbs_type?(type)
           [name, { coder: spec["coder"].to_s, type: type.include?("|") ? "(#{type})" : type,
                    sample: spec["sample"] }]
         end

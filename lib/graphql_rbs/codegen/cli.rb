@@ -112,7 +112,7 @@ module GraphqlRbs
         Writer.new(config).write(output)
         @out.puts "graphql-rbs: generated at #{Time.now.strftime("%T")}"
         schema
-      rescue Error, SystemCallError => e
+      rescue StandardError => e
         @err.puts "graphql-rbs: #{e.message}"
         schema
       ensure

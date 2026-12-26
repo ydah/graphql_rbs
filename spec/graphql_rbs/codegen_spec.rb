@@ -183,6 +183,10 @@ RSpec.describe GraphqlRbs::Codegen do
         File.write(File.join(@dir, "schema.graphql"), schema.sub("type Query {", "type Query { nope: String"))
         expect(message(io)).to match(/generated at/)
         expect(File.read(File.join(@dir, "gen/user_query.rb"))).to include("nope")
+        File.write(File.join(@dir, "schema.graphql"), schema.sub("type Query {", "type Query { nope: String nope: ID"))
+        expect(message(io)).to eq("graphql-rbs: schema.graphql: Query.nope is defined twice\n")
+        File.write(config, "schema: *nope")
+        expect(message(io)).to match(/graphql-rbs: .*graphql_rbs.yml/)
         File.write(config, "schema: [")
         expect(message(io)).to match(/graphql-rbs: .*graphql_rbs.yml/)
         project(@dir, { "user.graphql" => query }, schema, "namespace" => "Other")
@@ -519,6 +523,10 @@ RSpec.describe GraphqlRbs::Codegen do
         { "scalars" => { "Date" => { "coder" => "GraphqlRbs::Scalars::ISO8601DateTime", "type" => "Time" } } } =>
           "scalars.Date.coder: there is no GraphqlRbs::Scalars::ISO8601DateTime, " \
           "only BigDecimal, ISO8601Date, ISO8601Time, Passthrough",
+        { "scalars" => { "Date" => { "coder" => coder, "type" => "Array[" } } } =>
+          "scalars.Date.type: Array[ is not an RBS type",
+        { "scalars" => { "Date" => { "coder" => coder, "type" => "Date Time" } } } =>
+          "scalars.Date.type: Date Time is not an RBS type",
         { "scalars" => ["Date"] } => "scalars must be a mapping",
         { "output" => "gen" } => "output must be a mapping",
         { "output" => out.merge("rbi" => 1) } => "output.rbi must be a path",
@@ -663,6 +671,12 @@ RSpec.describe GraphqlRbs::Codegen do
         .to eq({ "node" => { "__typename" => "Org", "id" => "id", "kind" => "Org" },
                  "thing" => { "__typename" => "User", "id" => "id", "kind" => "User" } })
       expect(data["node"]).to include("__typename" => "User", "kind" => "User")
+    end
+
+    it "names the file with an unknown YAML alias" do
+      File.write(File.join(@dir, "alias.yml"), "scalars: *nope\n")
+      expect { GraphqlRbs::Codegen::Config.load(File.join(@dir, "alias.yml")) }
+        .to raise_error(GraphqlRbs::Codegen::Error, /alias.yml: .*nope/)
     end
 
     it "asks to quote a sample that YAML reads as a date" do

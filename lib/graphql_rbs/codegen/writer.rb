@@ -9,6 +9,9 @@ module GraphqlRbs
     # Writes generated files (or compares them with what is on disk). Files under the output directories that carry
     # the generated-code header but are no longer produced count as stale.
     class Writer
+      # A new version of the generator or of the schema can change every file, and nobody reads that many differences.
+      MAX_DIFFS = 10
+
       def initialize(config)
         @config = config
       end
@@ -29,13 +32,14 @@ module GraphqlRbs
       # Returns a human-readable report of differences; empty when everything is up to date.
       def check(output)
         planned = plan(output)
-        changed = planned.filter_map do |path, content|
-          current = File.exist?(path) ? File.read(path, encoding: "UTF-8") : nil
-          next if current == content
-
-          current ? diff(path, content) : "missing: #{relative(path)}\n"
-        end
-        changed.join + stale(planned).map { |path| "stale: #{relative(path)}\n" }.join
+        missing, present = planned.partition { |path, _| !File.exist?(path) }
+        changed = present.reject { |path, content| File.read(path, encoding: "UTF-8") == content }
+        [
+          *changed.first(MAX_DIFFS).map { |path, content| diff(path, content) },
+          *changed.drop(MAX_DIFFS).map { |path, _| "differs: #{relative(path)}\n" },
+          *missing.map { |path, _| "missing: #{relative(path)}\n" },
+          *stale(planned).map { |path| "stale: #{relative(path)}\n" }
+        ].join
       end
 
       private

@@ -164,7 +164,7 @@ module GraphqlRbs
       return yield(named) if form(payload) # some files can be read only once
 
       response = yield(named.except("query"))
-      case response["errors"]&.first&.fetch("message")
+      case (response["errors"] || []).first&.fetch("message")
       when "PersistedQueryNotFound" then yield(named)
       when "PersistedQueryNotSupported", "No query string was present" # the latter from graphql-ruby on its own
         @persisted_queries = false

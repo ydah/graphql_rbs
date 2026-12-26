@@ -23,7 +23,7 @@ module GraphqlRbs
 
     #: (untyped raw) -> Array[GraphqlRbs::Error]
     def self.list(raw)
-      return [] if raw.nil?
+      return [] unless raw # some servers send false
 
       raw.map { |e| new(message: e.fetch("message").to_s, path: e["path"], extensions: e["extensions"]) }
     end

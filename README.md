@@ -67,7 +67,7 @@ A coder of your own is any class with `self.decode(json_value)` and `self.encode
 
 ```sh
 bundle exec graphql-rbs generate        # writes the files
-bundle exec graphql-rbs check           # exits 1 and prints a diff when files are out of date
+bundle exec graphql-rbs check           # exits 1 when files are out of date, with the diff of the first 10
 bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
   -H "Authorization: bearer $GITHUB_TOKEN"
 ```

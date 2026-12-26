@@ -156,6 +156,18 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(err).to include("out of date")
     end
 
+    it "names the other files when more have changed than anyone reads the differences of" do
+      stub_const("GraphqlRbs::Codegen::Writer::MAX_DIFFS", 1)
+      cli("generate", "-c", config)
+      %w[gen/user_query.rb sig/gen/user_query.rbs].each do |name|
+        path = File.join(@dir, name)
+        File.write(path, "#{File.read(path)}# edited\n")
+      end
+      _, out, = cli("check", "-c", config)
+      expect(out.scan("-# edited").size).to eq(1)
+      expect(out).to start_with("--- gen/user_query.rb (on disk)").and end_with("differs: sig/gen/user_query.rbs\n")
+    end
+
     it "reports missing and stale generated files, and generate removes only stale generated files" do
       cli("generate", "-c", config)
       File.delete(File.join(@dir, "sig/gen/user_query.rbs"))

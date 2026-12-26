@@ -175,6 +175,15 @@ module GraphqlRbs
     end
     def stream(document, operation_name, variables, &block); end
 
+    sig do
+      type_parameters(:T, :R)
+        .params(
+          items: T::Enumerable[T.type_parameter(:T)],
+          block: T.proc.params(arg0: GraphqlRbs::Client, arg1: T.type_parameter(:T)).returns(T.type_parameter(:R))
+        ).returns(T::Array[T.type_parameter(:R)])
+    end
+    def batch(items, &block); end
+
     private
 
     sig do

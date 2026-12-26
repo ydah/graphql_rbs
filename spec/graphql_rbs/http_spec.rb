@@ -244,6 +244,101 @@ RSpec.describe GraphqlRbs::HTTP do
     server.close
   end
 
+  describe "batch" do
+    # Answers every request with what the block returns for its operations.
+    def serve_batches(**)
+      server = TCPServer.new("127.0.0.1", 0)
+      batches = []
+      thread = Thread.new do
+        loop do
+          socket = server.accept
+          batches << JSON.parse(socket.read(socket.gets("\r\n\r\n")[/^content-length: (\d+)/i, 1].to_i))
+          status, answer = yield(batches.last)
+          body = JSON.generate(answer)
+          socket.write("HTTP/1.1 #{status}\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
+          socket.close
+        end
+      rescue IOError
+        nil
+      end
+      (@servers ||= []) << [server, thread]
+      [described_class.new("http://127.0.0.1:#{server.addr[1]}/", **), batches]
+    end
+
+    after do
+      @servers.each do |server, thread|
+        server.close
+        thread.join(5)
+      end
+    end
+
+    double = ->(batch) { ["200 OK", batch.map { |o| { "data" => { "n" => o["variables"]["n"] * 2 } } }] }
+    number = ->(client, n) { client.post("query Q { n }", "Q", { "n" => n }).dig("data", "n") }
+
+    it "sends the operations of all items together and returns the blocks' results in order" do
+      client, batches = serve_batches(&double)
+      expect(client.batch(1..3) { |batch, n| "#{n}: #{number.call(batch, n)}" }).to eq(["1: 2", "2: 4", "3: 6"])
+      expect(batches).to eq([[1, 2, 3].map do |n|
+        { "query" => "query Q { n }", "operationName" => "Q", "variables" => { "n" => n } }
+      end])
+      expect(client.batch([]) { raise "not called" }).to eq([])
+      expect(client.batch([1]) { |_batch, n| n }).to eq([1])
+      expect(batches.size).to eq(1)
+    end
+
+    it "sends one request for each round when blocks go on with what they got" do
+      client, batches = serve_batches(&double)
+      results = client.batch([1, 2, 3]) do |batch, n|
+        first = number.call(batch, n)
+        n == 2 ? first : number.call(batch, first)
+      end
+      expect(results).to eq([4, 4, 12])
+      expect(batches.map { |batch| batch.map { |o| o["variables"]["n"] } }).to eq([[1, 2, 3], [2, 6]])
+    end
+
+    it "sends again only the documents that the server does not know" do
+      known = []
+      client, batches = serve_batches(persisted_queries: true) do |batch|
+        ["200 OK", batch.map do |operation|
+          hash = operation["extensions"]["persistedQuery"]["sha256Hash"]
+          known << hash if operation["query"]
+          known.include?(hash) ? { "data" => {} } : { "errors" => [{ "message" => "PersistedQueryNotFound" }] }
+        end]
+      end
+      [["{ b }", "{ c }"], ["{ b }", "{ d }"]].each do |documents|
+        responses = client.batch(documents) { |batch, document| batch.post(document, "Q", {}) }
+        expect(responses).to eq([{ "data" => {} }] * 2)
+      end
+      expect(batches.map { |batch| batch.map { |o| o["query"] } })
+        .to eq([[nil, nil], ["{ b }", "{ c }"], [nil, nil], ["{ d }"]])
+    end
+
+    it "raises what a block raises, after the other blocks' ensure clauses" do
+      client, batches = serve_batches(&double)
+      ended = []
+      expect do
+        client.batch([1, 2]) do |batch, n|
+          raise "no 2" if n == 2
+
+          number.call(batch, n)
+        ensure
+          ended << n
+        end
+      end.to raise_error("no 2")
+      expect([ended, batches]).to eq([[2, 1], []])
+    end
+
+    it "raises an HTTPError for an answer that is not one response for each operation" do
+      refusal = { "errors" => [{ "message" => "At most 1 operations per request" }] }
+      [["400 Bad Request", refusal], ["200 OK", [{ "data" => {} }]], ["200 OK", [{ "data" => {} }, 1]]].each do |answer|
+        client, = serve_batches { answer }
+        expect { client.batch([1, 2], &number) }.to raise_error(GraphqlRbs::HTTPError) { |error|
+          expect(JSON.parse(error.body)).to eq(answer.last)
+        }
+      end
+    end
+  end
+
   describe "keep_alive" do
     # Answers every request with the number of the connection it came on and the operation name.
     def serve_connections(requests_per_connection: nil)

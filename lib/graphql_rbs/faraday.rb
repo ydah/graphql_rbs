@@ -13,19 +13,25 @@ module GraphqlRbs
 
     #: (String document, String operation_name, Hash[String, untyped] variables) -> Hash[String, untyped]
     def post(document, operation_name, variables)
-      exchange(payload(document, operation_name, variables)) { |payload| send_payload(payload) }
+      exchange(payload(document, operation_name, variables)) do |payload|
+        status, body, headers = transfer(payload)
+        parse(status, body, headers)
+      end
     end
+
+    #: [T, R] (Enumerable[T] items) { (Client, T) -> R } -> Array[R]
+    def batch(items, &block) = batched(items, block) { |payloads| transfer(payloads) }
 
     private
 
-    #: (Hash[String, untyped] payload) -> Hash[String, untyped]
-    def send_payload(payload)
+    #: (Hash[String, untyped] | Array[Hash[String, untyped]] payload) -> [Integer, String, Hash[String, String]]
+    def transfer(payload)
       form = form(payload)
       response = form ? post_form(form) : request(JSON.generate(payload), HEADERS)
       # The connection's own middleware may have parsed the body.
       body = response.body
       headers = response.headers.to_h { |name, value| [name.downcase, value.to_s] }
-      parse(response.status, body.is_a?(String) ? body : JSON.generate(body), headers)
+      [response.status, body.is_a?(String) ? body : JSON.generate(body), headers]
     end
 
     #: (Hash[String, String | Upload] form) -> untyped

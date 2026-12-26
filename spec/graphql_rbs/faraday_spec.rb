@@ -30,6 +30,13 @@ RSpec.describe GraphqlRbs::Faraday do
                                                "Accept" => "application/graphql-response+json, application/json")
   end
 
+  it "sends the operations of a batch in one request" do
+    faraday = client(200, '[{"data":{"a":1}},{"data":{"a":2}}]')
+    results = faraday.batch(%w[x y]) { |batch, id| batch.post("query Q { a }", "Q", { "id" => id })["data"]["a"] }
+    expect(results).to eq([1, 2])
+    expect(@requests.map { |request| JSON.parse(request.body).map { |o| o["variables"]["id"] } }).to eq([%w[x y]])
+  end
+
   it "sends files through faraday-multipart, next to a connection's own JSON middleware" do
     uploads = client(200, '{"data":{"a":1}}') do |builder|
       builder.request(:multipart)

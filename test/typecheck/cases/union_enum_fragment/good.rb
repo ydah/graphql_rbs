@@ -29,6 +29,10 @@ summary =
 raise "summary: #{summary}" unless summary == "user matz (1) admin=true joined=2026"
 raise "variables" unless client.last_variables == { "id" => "1" }
 
+names = client.batch(%w[1 2]) { |batch, id| GitHubClient::ActorQuery.execute(batch, id: id).data!.actor }
+              .map { |found| found.is_a?(GitHubClient::ActorQuery::Actor::User) ? found.name.upcase : "?" }
+raise "batch" unless names == %w[MATZ MATZ]
+
 bot = GitHubClient::ActorQuery::Data.from_h(
   { "actor" => { "__typename" => "Bot", "id" => "2", "name" => "ci", "owner" => { "id" => "1", "name" => "matz" } } }
 ).actor

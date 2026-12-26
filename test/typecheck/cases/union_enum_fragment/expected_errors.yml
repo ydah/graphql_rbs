@@ -10,3 +10,9 @@
 - line: 9
   steep: "`::GitHubClient::ActorQuery::Actor::User` does not have method `owner`"
   sorbet: "Method `owner` does not exist on `GitHubClient::ActorQuery::Actor::User`"
+- line: 11
+  steep: "Cannot pass a value of type `::Integer` as an argument of type `::String`"
+  sorbet: "Expected `String` but found `Integer` for argument `id`"
+- line: 12
+  steep: "Type `::GitHubClient::ActorQuery::Data` does not have method `actors`"
+  sorbet: "Method `actors` does not exist on `GitHubClient::ActorQuery::Data`"

@@ -67,6 +67,61 @@ module GitHubClient
     OPERATION_NAME = "NodeQuery" #: String
 
     module Node
+      class Org < GraphqlRbs::Object
+        class Members < GraphqlRbs::Object
+          include GitHubClient::Fragments::UserBasics
+
+          # @override
+          #: String
+          attr_reader :id
+
+          # @override
+          #: String
+          attr_reader :login
+
+          #: (id: String, login: String) -> void
+          def initialize(id:, login:)
+            @id = id
+            @login = login
+            freeze
+          end
+
+          #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org::Members
+          def self.from_h(h)
+            new(
+              id: GraphqlRbs.fetch(h, "id"),
+              login: GraphqlRbs.fetch(h, "login"),
+            )
+          end
+        end
+
+        #: String
+        attr_reader :id
+
+        #: String?
+        attr_reader :org_name
+
+        #: Array[GitHubClient::NodeQuery::Node::Org::Members]
+        attr_reader :members
+
+        #: (id: String, org_name: String?, members: Array[GitHubClient::NodeQuery::Node::Org::Members]) -> void
+        def initialize(id:, org_name:, members:)
+          @id = id
+          @org_name = org_name
+          @members = members
+          freeze
+        end
+
+        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org
+        def self.from_h(h)
+          new(
+            id: GraphqlRbs.fetch(h, "id"),
+            org_name: h["orgName"],
+            members: GraphqlRbs.required(h, "members") { |v| GraphqlRbs.list(v) { |e1| GitHubClient::NodeQuery::Node::Org::Members.from_h(GraphqlRbs.non_null(e1)) } },
+          )
+        end
+      end
+
       class User < GraphqlRbs::Object
         include GitHubClient::Fragments::UserSummary
         include GitHubClient::Fragments::UserLink
@@ -148,61 +203,6 @@ module GitHubClient
         end
       end
 
-      class Org < GraphqlRbs::Object
-        class Members < GraphqlRbs::Object
-          include GitHubClient::Fragments::UserBasics
-
-          # @override
-          #: String
-          attr_reader :id
-
-          # @override
-          #: String
-          attr_reader :login
-
-          #: (id: String, login: String) -> void
-          def initialize(id:, login:)
-            @id = id
-            @login = login
-            freeze
-          end
-
-          #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org::Members
-          def self.from_h(h)
-            new(
-              id: GraphqlRbs.fetch(h, "id"),
-              login: GraphqlRbs.fetch(h, "login"),
-            )
-          end
-        end
-
-        #: String
-        attr_reader :id
-
-        #: String?
-        attr_reader :org_name
-
-        #: Array[GitHubClient::NodeQuery::Node::Org::Members]
-        attr_reader :members
-
-        #: (id: String, org_name: String?, members: Array[GitHubClient::NodeQuery::Node::Org::Members]) -> void
-        def initialize(id:, org_name:, members:)
-          @id = id
-          @org_name = org_name
-          @members = members
-          freeze
-        end
-
-        #: (Hash[String, untyped] h) -> GitHubClient::NodeQuery::Node::Org
-        def self.from_h(h)
-          new(
-            id: GraphqlRbs.fetch(h, "id"),
-            org_name: h["orgName"],
-            members: GraphqlRbs.required(h, "members") { |v| GraphqlRbs.list(v) { |e1| GitHubClient::NodeQuery::Node::Org::Members.from_h(GraphqlRbs.non_null(e1)) } },
-          )
-        end
-      end
-
       class Other < GraphqlRbs::Object
         #: String
         attr_reader :id
@@ -221,11 +221,11 @@ module GitHubClient
         end
       end
 
-      #: (Hash[String, untyped] h) -> (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)
+      #: (Hash[String, untyped] h) -> (GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Other)
       def self.from_h(h)
         case h["__typename"]
-        when "User" then GitHubClient::NodeQuery::Node::User.from_h(h)
         when "Org" then GitHubClient::NodeQuery::Node::Org.from_h(h)
+        when "User" then GitHubClient::NodeQuery::Node::User.from_h(h)
         else GitHubClient::NodeQuery::Node::Other.from_h(h)
         end
       end
@@ -385,7 +385,7 @@ module GitHubClient
     end
 
     class Data < GraphqlRbs::Object
-      #: (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)?
+      #: (GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Other)?
       attr_reader :node
 
       #: Array[(GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)?]
@@ -394,7 +394,7 @@ module GitHubClient
       #: GitHubClient::NodeQuery::Me
       attr_reader :me
 
-      #: (node: (GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::Other)?, nodes: Array[(GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)?], me: GitHubClient::NodeQuery::Me) -> void
+      #: (node: (GitHubClient::NodeQuery::Node::Org | GitHubClient::NodeQuery::Node::User | GitHubClient::NodeQuery::Node::Other)?, nodes: Array[(GitHubClient::NodeQuery::Nodes::Repo | GitHubClient::NodeQuery::Nodes::Other)?], me: GitHubClient::NodeQuery::Me) -> void
       def initialize(node:, nodes:, me:)
         @node = node
         @nodes = nodes

@@ -7,6 +7,39 @@ module GitHubClient
     OPERATION_NAME = T.let(T.unsafe(nil), String)
 
     module Node
+      class Org < GraphqlRbs::Object
+        class Members < GraphqlRbs::Object
+          include GitHubClient::Fragments::UserBasics
+
+          sig { override.returns(String) }
+          def id; end
+
+          sig { override.returns(String) }
+          def login; end
+
+          sig { params(id: String, login: String).void }
+          def initialize(id:, login:); end
+
+          sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::NodeQuery::Node::Org::Members) }
+          def self.from_h(h); end
+        end
+
+        sig { returns(String) }
+        def id; end
+
+        sig { returns(T.nilable(String)) }
+        def org_name; end
+
+        sig { returns(T::Array[GitHubClient::NodeQuery::Node::Org::Members]) }
+        def members; end
+
+        sig { params(id: String, org_name: T.nilable(String), members: T::Array[GitHubClient::NodeQuery::Node::Org::Members]).void }
+        def initialize(id:, org_name:, members:); end
+
+        sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::NodeQuery::Node::Org) }
+        def self.from_h(h); end
+      end
+
       class User < GraphqlRbs::Object
         include GitHubClient::Fragments::UserSummary
         include GitHubClient::Fragments::UserLink
@@ -55,39 +88,6 @@ module GitHubClient
         def self.from_h(h); end
       end
 
-      class Org < GraphqlRbs::Object
-        class Members < GraphqlRbs::Object
-          include GitHubClient::Fragments::UserBasics
-
-          sig { override.returns(String) }
-          def id; end
-
-          sig { override.returns(String) }
-          def login; end
-
-          sig { params(id: String, login: String).void }
-          def initialize(id:, login:); end
-
-          sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::NodeQuery::Node::Org::Members) }
-          def self.from_h(h); end
-        end
-
-        sig { returns(String) }
-        def id; end
-
-        sig { returns(T.nilable(String)) }
-        def org_name; end
-
-        sig { returns(T::Array[GitHubClient::NodeQuery::Node::Org::Members]) }
-        def members; end
-
-        sig { params(id: String, org_name: T.nilable(String), members: T::Array[GitHubClient::NodeQuery::Node::Org::Members]).void }
-        def initialize(id:, org_name:, members:); end
-
-        sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::NodeQuery::Node::Org) }
-        def self.from_h(h); end
-      end
-
       class Other < GraphqlRbs::Object
         sig { returns(String) }
         def id; end
@@ -99,7 +99,7 @@ module GitHubClient
         def self.from_h(h); end
       end
 
-      sig { params(h: T::Hash[String, T.untyped]).returns(T.any(GitHubClient::NodeQuery::Node::User, GitHubClient::NodeQuery::Node::Org, GitHubClient::NodeQuery::Node::Other)) }
+      sig { params(h: T::Hash[String, T.untyped]).returns(T.any(GitHubClient::NodeQuery::Node::Org, GitHubClient::NodeQuery::Node::User, GitHubClient::NodeQuery::Node::Other)) }
       def self.from_h(h); end
     end
 
@@ -195,7 +195,7 @@ module GitHubClient
     end
 
     class Data < GraphqlRbs::Object
-      sig { returns(T.nilable(T.any(GitHubClient::NodeQuery::Node::User, GitHubClient::NodeQuery::Node::Org, GitHubClient::NodeQuery::Node::Other))) }
+      sig { returns(T.nilable(T.any(GitHubClient::NodeQuery::Node::Org, GitHubClient::NodeQuery::Node::User, GitHubClient::NodeQuery::Node::Other))) }
       def node; end
 
       sig { returns(T::Array[T.nilable(T.any(GitHubClient::NodeQuery::Nodes::Repo, GitHubClient::NodeQuery::Nodes::Other))]) }
@@ -204,7 +204,7 @@ module GitHubClient
       sig { returns(GitHubClient::NodeQuery::Me) }
       def me; end
 
-      sig { params(node: T.nilable(T.any(GitHubClient::NodeQuery::Node::User, GitHubClient::NodeQuery::Node::Org, GitHubClient::NodeQuery::Node::Other)), nodes: T::Array[T.nilable(T.any(GitHubClient::NodeQuery::Nodes::Repo, GitHubClient::NodeQuery::Nodes::Other))], me: GitHubClient::NodeQuery::Me).void }
+      sig { params(node: T.nilable(T.any(GitHubClient::NodeQuery::Node::Org, GitHubClient::NodeQuery::Node::User, GitHubClient::NodeQuery::Node::Other)), nodes: T::Array[T.nilable(T.any(GitHubClient::NodeQuery::Nodes::Repo, GitHubClient::NodeQuery::Nodes::Other))], me: GitHubClient::NodeQuery::Me).void }
       def initialize(node:, nodes:, me:); end
 
       sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::NodeQuery::Data) }

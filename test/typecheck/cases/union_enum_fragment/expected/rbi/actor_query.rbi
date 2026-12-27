@@ -7,33 +7,6 @@ module GitHubClient
     OPERATION_NAME = T.let(T.unsafe(nil), String)
 
     module Actor
-      class User < GraphqlRbs::Object
-        include GitHubClient::Fragments::UserFields
-
-        # typed: false
-        sig { override.returns(String) }
-        def id; end
-
-        # : Integer
-        # -> Integer
-        # =begin
-        sig { override.returns(String) }
-        def name; end
-
-        # \@override
-        sig { returns(GitHubClient::Types::Role) }
-        def role; end
-
-        sig { returns(T.nilable(Time)) }
-        def joined_at; end
-
-        sig { params(id: String, name: String, role: GitHubClient::Types::Role, joined_at: T.nilable(Time)).void }
-        def initialize(id:, name:, role:, joined_at:); end
-
-        sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::ActorQuery::Actor::User) }
-        def self.from_h(h); end
-      end
-
       class Bot < GraphqlRbs::Object
         class Owner < GraphqlRbs::Object
           include GitHubClient::Fragments::UserFields
@@ -71,15 +44,42 @@ module GitHubClient
         def self.from_h(h); end
       end
 
-      sig { params(h: T::Hash[String, T.untyped]).returns(T.any(GitHubClient::ActorQuery::Actor::User, GitHubClient::ActorQuery::Actor::Bot)) }
+      class User < GraphqlRbs::Object
+        include GitHubClient::Fragments::UserFields
+
+        # typed: false
+        sig { override.returns(String) }
+        def id; end
+
+        # : Integer
+        # -> Integer
+        # =begin
+        sig { override.returns(String) }
+        def name; end
+
+        # \@override
+        sig { returns(GitHubClient::Types::Role) }
+        def role; end
+
+        sig { returns(T.nilable(Time)) }
+        def joined_at; end
+
+        sig { params(id: String, name: String, role: GitHubClient::Types::Role, joined_at: T.nilable(Time)).void }
+        def initialize(id:, name:, role:, joined_at:); end
+
+        sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::ActorQuery::Actor::User) }
+        def self.from_h(h); end
+      end
+
+      sig { params(h: T::Hash[String, T.untyped]).returns(T.any(GitHubClient::ActorQuery::Actor::Bot, GitHubClient::ActorQuery::Actor::User)) }
       def self.from_h(h); end
     end
 
     class Data < GraphqlRbs::Object
-      sig { returns(T.nilable(T.any(GitHubClient::ActorQuery::Actor::User, GitHubClient::ActorQuery::Actor::Bot))) }
+      sig { returns(T.nilable(T.any(GitHubClient::ActorQuery::Actor::Bot, GitHubClient::ActorQuery::Actor::User))) }
       def actor; end
 
-      sig { params(actor: T.nilable(T.any(GitHubClient::ActorQuery::Actor::User, GitHubClient::ActorQuery::Actor::Bot))).void }
+      sig { params(actor: T.nilable(T.any(GitHubClient::ActorQuery::Actor::Bot, GitHubClient::ActorQuery::Actor::User))).void }
       def initialize(actor:); end
 
       sig { params(h: T::Hash[String, T.untyped]).returns(GitHubClient::ActorQuery::Data) }

@@ -275,6 +275,16 @@ RSpec.describe GraphqlRbs::Codegen do
     end
   end
 
+  it "writes the same files whatever the order of the types in the schema" do
+    types = ["interface Node { id: ID! }", "type User implements Node { id: ID! name: String }",
+             "type Team implements Node { id: ID! name: String }", "type Query { node: Node }"]
+    node = { "node.graphql" => "query NodeQuery { node { ... on User { name } ... on Team { name } } }" }
+    files = [types, types.reverse].map do |order|
+      described_class.generate(GraphqlRbs::Codegen::Config.load(project(@dir, node, order.join("\n")))).files
+    end
+    expect(files.first).to eq(files.last)
+  end
+
   it "reads an introspection JSON schema the same way as SDL" do
     sdl = described_class.generate(GraphqlRbs::Codegen::Config.load(config)).files
     introspection = GraphQL::Schema.from_definition(schema).execute(GraphQL::Introspection::INTROSPECTION_QUERY).to_h

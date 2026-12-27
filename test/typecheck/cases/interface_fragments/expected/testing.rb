@@ -5,6 +5,14 @@ require "graphql_rbs/testing"
 
 GraphqlRbs::Testing.register("GitHubClient::NodeQuery", {
   "node" => [:null, [:union, {
+    "Org" => {
+      "id" => [:value, "id"],
+      "orgName" => [:null, [:value, "orgName"]],
+      "members" => [:list, {
+        "id" => [:value, "id"],
+        "login" => [:value, "login"],
+      }],
+    },
     "User" => {
       "id" => [:value, "id"],
       "login" => [:value, "login"],
@@ -15,14 +23,6 @@ GraphqlRbs::Testing.register("GitHubClient::NodeQuery", {
       }],
       "name" => [:value, "name"],
       "handle" => [:value, "handle"],
-    },
-    "Org" => {
-      "id" => [:value, "id"],
-      "orgName" => [:null, [:value, "orgName"]],
-      "members" => [:list, {
-        "id" => [:value, "id"],
-        "login" => [:value, "login"],
-      }],
     },
   }, {
     "id" => [:value, "id"],

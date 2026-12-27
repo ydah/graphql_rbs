@@ -31,48 +31,6 @@ module GitHubClient
     OPERATION_NAME = "ActorQuery" #: String
 
     module Actor
-      class User < GraphqlRbs::Object
-        include GitHubClient::Fragments::UserFields
-
-        # typed: false
-        # @override
-        #: String
-        attr_reader :id
-
-        # : Integer
-        # -> Integer
-        # =begin
-        # @override
-        #: String
-        attr_reader :name
-
-        # \@override
-        #: GitHubClient::Types::Role
-        attr_reader :role
-
-        #: Time?
-        attr_reader :joined_at
-
-        #: (id: String, name: String, role: GitHubClient::Types::Role, joined_at: Time?) -> void
-        def initialize(id:, name:, role:, joined_at:)
-          @id = id
-          @name = name
-          @role = role
-          @joined_at = joined_at
-          freeze
-        end
-
-        #: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::User
-        def self.from_h(h)
-          new(
-            id: GraphqlRbs.fetch(h, "id"),
-            name: GraphqlRbs.fetch(h, "name"),
-            role: GraphqlRbs.required(h, "role") { |v| GitHubClient::Types::Role.decode(v) },
-            joined_at: GraphqlRbs.optional(h, "joinedAt") { |v| GraphqlRbs::Scalars::ISO8601Time.decode(v) },
-          )
-        end
-      end
-
       class Bot < GraphqlRbs::Object
         class Owner < GraphqlRbs::Object
           include GitHubClient::Fragments::UserFields
@@ -132,21 +90,63 @@ module GitHubClient
         end
       end
 
-      #: (Hash[String, untyped] h) -> (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)
+      class User < GraphqlRbs::Object
+        include GitHubClient::Fragments::UserFields
+
+        # typed: false
+        # @override
+        #: String
+        attr_reader :id
+
+        # : Integer
+        # -> Integer
+        # =begin
+        # @override
+        #: String
+        attr_reader :name
+
+        # \@override
+        #: GitHubClient::Types::Role
+        attr_reader :role
+
+        #: Time?
+        attr_reader :joined_at
+
+        #: (id: String, name: String, role: GitHubClient::Types::Role, joined_at: Time?) -> void
+        def initialize(id:, name:, role:, joined_at:)
+          @id = id
+          @name = name
+          @role = role
+          @joined_at = joined_at
+          freeze
+        end
+
+        #: (Hash[String, untyped] h) -> GitHubClient::ActorQuery::Actor::User
+        def self.from_h(h)
+          new(
+            id: GraphqlRbs.fetch(h, "id"),
+            name: GraphqlRbs.fetch(h, "name"),
+            role: GraphqlRbs.required(h, "role") { |v| GitHubClient::Types::Role.decode(v) },
+            joined_at: GraphqlRbs.optional(h, "joinedAt") { |v| GraphqlRbs::Scalars::ISO8601Time.decode(v) },
+          )
+        end
+      end
+
+      #: (Hash[String, untyped] h) -> (GitHubClient::ActorQuery::Actor::Bot | GitHubClient::ActorQuery::Actor::User)
       def self.from_h(h)
         case h["__typename"]
-        when "User" then GitHubClient::ActorQuery::Actor::User.from_h(h)
         when "Bot" then GitHubClient::ActorQuery::Actor::Bot.from_h(h)
+        when "User" then GitHubClient::ActorQuery::Actor::User.from_h(h)
         else raise GraphqlRbs::UnknownTypename, h["__typename"].inspect
         end
       end
     end
 
     class Data < GraphqlRbs::Object
-      #: (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)?
+      #: (GitHubClient::ActorQuery::Actor::Bot | GitHubClient::ActorQuery::Actor::User)?
       attr_reader :actor
 
-      #: (actor: (GitHubClient::ActorQuery::Actor::User | GitHubClient::ActorQuery::Actor::Bot)?) -> void
+      #: (actor: (GitHubClient::ActorQuery::Actor::Bot | GitHubClient::ActorQuery::Actor::User)?) -> void
       def initialize(actor:)
         @actor = actor
         freeze

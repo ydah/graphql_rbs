@@ -5,12 +5,6 @@ require "graphql_rbs/testing"
 
 GraphqlRbs::Testing.register("GitHubClient::ActorQuery", {
   "actor" => [:null, [:union, {
-    "User" => {
-      "id" => [:value, "id"],
-      "name" => [:value, "name"],
-      "role" => [:value, "ADMIN"],
-      "joinedAt" => [:null, [:value, "2000-01-01T00:00:00Z"]],
-    },
     "Bot" => {
       "id" => [:value, "id"],
       "name" => [:value, "name"],
@@ -18,6 +12,12 @@ GraphqlRbs::Testing.register("GitHubClient::ActorQuery", {
         "id" => [:value, "id"],
         "name" => [:value, "name"],
       }],
+    },
+    "User" => {
+      "id" => [:value, "id"],
+      "name" => [:value, "name"],
+      "role" => [:value, "ADMIN"],
+      "joinedAt" => [:null, [:value, "2000-01-01T00:00:00Z"]],
     },
   }, nil]],
 })

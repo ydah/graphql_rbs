@@ -409,7 +409,7 @@ module GraphqlRbs
           const
         end
 
-        def possible(type) = @possible[type.graphql_name] ||= @schema.possible_types(type)
+        def possible(type) = @possible[type.graphql_name] ||= @schema.possible_types(type).sort_by(&:graphql_name)
 
         # True when every object that can be `parent` is also a `type`, so a selection on `type` always applies.
         def covers?(type, parent) = (possible(parent) - possible(type)).empty?

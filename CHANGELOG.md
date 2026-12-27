@@ -36,6 +36,7 @@
 ### Changed
 
 - The classes for the types of a union or an interface are written in the order of their names, so that a schema whose types come in another order gives the same files
+- A fragment that no operation uses gives a warning. It stopped `generate`, also while `--watch` waited for the operation to be written
 - `generate` says what to write when `documents` names a directory, and all operations that would be written to one file
 - `GraphqlRbs::HTTP`, `GraphqlRbs::Faraday` and `GraphqlRbs::WebSocket` raise `GraphqlRbs::ConnectionError` when the network fails, with the original error as its `cause`. They raised that error itself, which could be any of nine classes without a common parent
 - `GraphqlRbs::OperationError` is the parent of all errors that an operation raises

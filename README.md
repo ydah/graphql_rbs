@@ -75,7 +75,7 @@ bundle exec graphql-rbs schema fetch https://api.github.com/graphql \
 
 `generate` validates every operation against the schema and reports errors as `file:line:column: message`. The output is deterministic: the same inputs always produce the same bytes.
 
-Both commands also print a warning for every deprecated field, argument and enum value in your operations, with the reason from the schema. Run `schema fetch` and `check` regularly to hear about them before the server removes them.
+Both commands also print a warning for every deprecated field, argument and enum value in your operations, with the reason from the schema, and for every fragment that no operation uses. Run `schema fetch` and `check` regularly to hear about them before the server removes them.
 
 `schema fetch` writes to the `schema` file named in the config, or to the path after `-o`: JSON when the name ends in `.json`, SDL otherwise. A server that only runs persisted documents refuses it; write the schema to a file on the server instead, with graphql-ruby's `AppSchema.to_definition` for example. It asks for deprecated arguments, `@oneOf` and the other newer parts of introspection when the server knows them.
 

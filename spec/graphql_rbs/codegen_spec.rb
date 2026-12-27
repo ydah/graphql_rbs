@@ -404,6 +404,16 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(message).to eq("ops/bad.graphql:2:17: Field 'nope' doesn't exist on type 'User'")
     end
 
+    it "warns about a fragment that nothing uses, and still checks it" do
+      operations = { "q.graphql" => "query Q { user(id: 1) { id } }\n", "f.graphql" => "fragment F on User { name }\n" }
+      config = GraphqlRbs::Codegen::Config.load(project(@dir, operations, schema))
+      output = described_class.generate(config)
+      expect(output.warnings).to include("ops/f.graphql:1:1: Fragment F was defined, but not used")
+      expect(output.files["ruby"]["q.rb"]).not_to include("fragment F")
+      expect(error_for({ "f.graphql" => "fragment F on User { nope }\n" }, schema)).to include("Field 'nope'")
+      expect(error_for({ "q.graphql" => "query Q { user(id: 1) { ...G } }\n" }, schema)).to include("G was used, but")
+    end
+
     it "reports parse errors with file and line" do
       expect(error_for({ "bad.graphql" => "query Q {\n  user(\n" },
                        schema)).to start_with("ops/bad.graphql:2:7: Expected NAME")

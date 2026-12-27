@@ -34,10 +34,10 @@ module GraphqlRbs
     def self.generate(config, schema = SchemaLoader.load(config.schema_path))
       sources = DocumentLoader.load(config.root, config.documents)
       document = GraphQL::Language::Nodes::Document.new(definitions: sources.flat_map { |s| s.document.definitions })
-      Validator.validate!(schema, document, config)
+      unused = Validator.validate!(schema, document, config)
       naming = Naming.new(config)
       program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
-      warnings = unknown_scalars(schema, config) + Deprecations.warnings(schema, document) + naming.warnings
+      warnings = unused + unknown_scalars(schema, config) + Deprecations.warnings(schema, document) + naming.warnings
       Output.new(files: emit(program, config), warnings: warnings)
     rescue GraphQL::Schema::DuplicateNamesError => e # which graphql-ruby finds only when it needs the definition
       raise Error, "#{config.schema}: #{e.duplicated_name} is defined twice"

@@ -5,13 +5,21 @@ module GraphqlRbs
     class Validator
       BUILTIN_SCALARS = %w[String Int Float Boolean ID].freeze
 
+      # Returns warnings for the fragments that nothing uses. The documents that are sent do not have them.
       def self.validate!(schema, document, config)
-        errors = schema.validate(document).map do |e|
-          loc = e.to_h["locations"]&.first || {}
-          "#{loc["filename"]}:#{loc["line"]}:#{loc["column"]}: #{e.message}"
+        unused, errors = schema.validate(document).partition do |e|
+          e.is_a?(GraphQL::StaticValidation::FragmentsAreUsedError) &&
+            e.nodes.first.is_a?(GraphQL::Language::Nodes::FragmentDefinition)
         end
-        errors = new(schema, config).errors(document) if errors.empty?
+        errors = errors.empty? ? new(schema, config).errors(document) : errors.map { |e| located(e) }
         raise Error, errors.join("\n") unless errors.empty?
+
+        unused.map { |e| located(e) }
+      end
+
+      def self.located(error)
+        loc = error.to_h["locations"]&.first || {}
+        "#{loc["filename"]}:#{loc["line"]}:#{loc["column"]}: #{error.message}"
       end
 
       def initialize(schema, config)

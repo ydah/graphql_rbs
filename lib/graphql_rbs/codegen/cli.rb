@@ -91,7 +91,7 @@ module GraphqlRbs
         begin
           config = Config.load(config_path)
           documents = config.documents.flat_map { |pattern| Dir.glob(pattern, base: config.root) }.sort
-          paths += [config.schema_path, *documents.map { |path| File.join(config.root, path) }]
+          paths += [config.schema_path, *documents.map { |path| File.expand_path(path, config.root) }]
         rescue Error
           nil # which #regenerate reports
         end

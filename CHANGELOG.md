@@ -55,6 +55,7 @@
 
 ### Fixed
 
+- `documents` and `output` in the config take absolute paths, as `schema` does. `generate` found no documents, and wrote to a directory inside the project
 - `GraphqlRbs::Scalars::ISO8601Time` sends the fraction of a second. A time such as `12:00:00.123Z` came from the server and went back to it as `12:00:00Z`
 - `GraphqlRbs::HTTP` and `schema fetch` authenticate with the user and password of a URL such as `https://user:password@example.com/graphql`. They ignored them, and `GraphqlRbs::WebSocket` sent an escaped character such as `%40` as it is. The errors of `schema fetch` no longer show the password
 - Generating failed with "Timeout on validation of query" when validating all operations took 3 seconds, as in a project with thousands of fragments or on a slow machine

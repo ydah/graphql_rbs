@@ -485,6 +485,20 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(cli("check", "-c", "none.yml")).to eq([1, "", "graphql-rbs: config not found: none.yml\n"])
     end
 
+    it "takes absolute paths" do
+      Dir.mktmpdir do |other|
+        other = File.realpath(other)
+        File.write("#{other}/user.graphql", query)
+        config = project(@dir, {}, schema, "documents" => "#{other}/*.graphql",
+                                           "output" => { "ruby" => "#{other}/gen", "rbs" => "#{other}/sig" })
+        expect(cli("generate", "-c", config).first).to eq(0)
+        expect(File).to exist("#{other}/gen/index.rb")
+        expect(cli("check", "-c", config).first(2)).to eq([0, ""])
+        File.write("#{other}/gen/old.rb", File.read("#{other}/gen/index.rb"))
+        expect(cli("check", "-c", config).first(2)).to eq([1, "stale: #{other}/gen/old.rb\n"])
+      end
+    end
+
     it "says where the schema is wrong" do
       {
         "type Query { a: }" => /\A:1:14: field a has no type\z/,

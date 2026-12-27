@@ -67,14 +67,15 @@ module GraphqlRbs
         dirs = { "ruby" => @config.ruby_out, "rbs" => @config.rbs_out, "rbi" => @config.rbi_out, "persisted" => "",
                  "testing" => "" }
         output.files.flat_map do |kind, files|
-          files.map { |name, content| [File.join(*[@config.root, dirs.fetch(kind), name].reject(&:empty?)), content] }
+          dir = File.expand_path(dirs.fetch(kind), @config.root)
+          files.map { |name, content| [File.expand_path(name, dir), content] }
         end.to_h
       end
 
       def stale(planned)
         dirs = { "rb" => @config.ruby_out, "rbs" => @config.rbs_out, "rbi" => @config.rbi_out }.compact
         dirs.flat_map do |ext, dir|
-          Dir[File.join(@config.root, dir, "*.#{ext}")].select do |path|
+          Dir[File.join(File.expand_path(dir, @config.root), "*.#{ext}")].select do |path|
             !planned.key?(path) && File.foreach(path).first(4).any? { |l| l.include?(RubyEmitter::HEADER) }
           end
         end.sort

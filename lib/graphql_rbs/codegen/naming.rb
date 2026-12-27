@@ -5,7 +5,7 @@ module GraphqlRbs
     # Ruby names for GraphQL names (design doc section 7). Collisions with methods every generated object already has,
     # or with constants the generated signatures refer to, get a trailing "_" and a warning.
     class Naming
-      # Public methods of Object in a Ruby without gems loaded (identical on 3.3 and 4.0), fixed here so the output
+      # Public methods of Object in a Ruby without gems loaded (identical on 3.3 and 4.1), fixed here so the output
       # does not depend on what the generator process has loaded.
       OBJECT_METHODS = %w[
         __id__ __send__ class clone define_singleton_method display dup enum_for extend freeze hash inspect

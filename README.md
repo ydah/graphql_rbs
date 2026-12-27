@@ -426,7 +426,7 @@ Leave the generated Ruby files out of `check`: their signatures are all that Ste
 
 | Component | Versions tested |
 |---|---|
-| Ruby | 3.3, 3.4, 4.0 |
+| Ruby | 3.3, 3.4, 4.0, 4.1 |
 | graphql (generator only) | 2.5.3 and the latest 2.6 (gemspec allows `>= 2.5.3, < 3`) |
 | rbs (generator only) | 4.0.0 and 4.4.0 (gemspec allows `~> 4.0`) |
 | Steep | 2.2.0 |

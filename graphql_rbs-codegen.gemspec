@@ -26,5 +26,6 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "graphql", ">= 2.5.3", "< 3" # older ones accept selections that cannot merge
   spec.add_dependency "graphql_rbs", "= #{GraphqlRbs::VERSION}"
+  spec.add_dependency "prism", ">= 1.6" # not part of Ruby since 4.1
   spec.add_dependency "rbs", "~> 4.0"
 end

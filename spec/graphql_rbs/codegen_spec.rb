@@ -414,9 +414,10 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(error_for({ "q.graphql" => "query Q { user(id: 1) { ...G } }\n" }, schema)).to include("G was used, but")
     end
 
-    it "reports parse errors with file and line" do
-      expect(error_for({ "bad.graphql" => "query Q {\n  user(\n" },
-                       schema)).to start_with("ops/bad.graphql:2:7: Expected NAME")
+    it "reports parse errors of every file with file and line" do
+      message = error_for({ "bad.graphql" => "query Q {\n  user(\n", "worse.graphql" => "<<<<<<< HEAD\n" }, schema)
+      expect(message.lines)
+        .to match([start_with("ops/bad.graphql:2:7: Expected NAME"), start_with("ops/worse.graphql:1:1")])
     end
 
     it "rejects selections the spec cannot merge, which graphql-ruby only warns about" do

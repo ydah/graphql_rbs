@@ -420,6 +420,8 @@ target :app do
 end
 ```
 
+Leave the generated Ruby files out of `check`: their signatures are all that Steep needs to check your code. Under `Steep::Diagnostic::Ruby.strict` it would report `UnexpectedSuper` for the fragment modules among them.
+
 ## Supported versions
 
 | Component | Versions tested |

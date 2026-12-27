@@ -454,6 +454,9 @@ RSpec.describe GraphqlRbs::Codegen do
       message = error_for({ "q.graphql" => "query Q($a: state, $b: State) { x(a: $a, b: $b) }\n" },
                           "type Query { x(a: state, b: State): Int }\nenum state { ON }\nenum State { OFF }\n")
       expect(message).to eq("Api::Types::State: more than one type or fragment maps to this name")
+      twice = "query Q { user(id: 1) { ...f ...F ...g ...G } }\n" \
+              "#{%w[f F g G].map { |name| "fragment #{name} on User { id }\n" }.join}"
+      expect(error_for({ "q.graphql" => twice }, schema).lines.size).to eq(2)
     end
 
     it "rejects operations that would be written to one file, or to one of the generator's own" do
@@ -462,6 +465,7 @@ RSpec.describe GraphqlRbs::Codegen do
         .to eq("getUser (ops/q.graphql) and GetUser (ops/q.graphql) would be written to get_user.rb")
       expect(error_for({ "q.graphql" => "query Index { user(id: 1) { id } }\n" }, schema))
         .to eq("Index (ops/q.graphql) would be written to index.rb, which the generator uses")
+      expect(error_for({ "q.graphql" => "#{two}query Index { user(id: 1) { id } }\n" }, schema).lines.size).to eq(2)
     end
 
     it "rejects two variables or two input fields that map to the same Ruby name" do

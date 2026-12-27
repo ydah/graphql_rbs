@@ -36,7 +36,7 @@
 ### Changed
 
 - The classes for the types of a union or an interface are written in the order of their names, so that a schema whose types come in another order gives the same files
-- `generate` says what to write when `documents` names a directory, and which operations would be written to one file
+- `generate` says what to write when `documents` names a directory, and all operations that would be written to one file
 - `GraphqlRbs::HTTP`, `GraphqlRbs::Faraday` and `GraphqlRbs::WebSocket` raise `GraphqlRbs::ConnectionError` when the network fails, with the original error as its `cause`. They raised that error itself, which could be any of nine classes without a common parent
 - `GraphqlRbs::OperationError` is the parent of all errors that an operation raises
 - A subscription whose connection is lost always raises `GraphqlRbs::StreamInterrupted`. It raised `EOFError`, `Errno::ECONNRESET` or `Net::ReadTimeout`, depending on the transport and on how the connection ended

@@ -97,6 +97,22 @@ module GraphqlRbs
         nil
       end
 
+      def self.check_operation_names(operations)
+        clashes = operations.group_by(&:file).select { |f, all| all[1] || %w[types fragments index].include?(f) }
+        errors = clashes.map do |file, group|
+          names = group.map { |operation| "#{operation.name} (#{operation.source})" }.join(" and ")
+          "#{names} would be written to #{file}.rb#{", which the generator uses" if group.one?}"
+        end
+        raise Error, errors.join("\n") if errors.any?
+      end
+
+      # Names that differ only in the case of their first letter would define one class twice.
+      def self.check_constants(nodes)
+        clashes = nodes.map(&:const).tally.select { |_, n| n > 1 }.keys
+        errors = clashes.map { |clash| "#{clash}: more than one type or fragment maps to this name" }
+        raise Error, errors.join("\n") if errors.any?
+      end
+
       # A selection seen while merging a selection set. ctx is the fragment module that declares the field (nil when
       # no module does); conditions are the @include and @skip directives it depends on, none when it is always
       # present in the object; parent is the type the field was selected on.
@@ -126,9 +142,9 @@ module GraphqlRbs
         def program(transformed)
           printed = transformed.definitions.to_h { |d| [d.name, d] }
           operations = @operations.map { |op| operation(op, printed) }.sort_by(&:file)
-          check_operation_names(operations)
+          IR.check_operation_names(operations)
           fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
-          check_constants(@types.values + fragments)
+          IR.check_constants(@types.values + fragments)
           Program.new(types: @types.values.sort_by(&:const), operations:,
                       fragments: IR.keep_narrowing_overrides(IR.dependency_order(fragments)))
         ensure
@@ -153,20 +169,6 @@ module GraphqlRbs
                         file: @naming.snake(op.name), source: op.filename,
                         document: "#{text.to_query_string.chomp}\n", variables: variables(op, const),
                         data: data.with(children: []), children: data.children)
-        end
-
-        def check_operation_names(operations)
-          file, group = operations.group_by(&:file).find { |f, all| all[1] || %w[types fragments index].include?(f) }
-          return unless file
-
-          names = group.map { |operation| "#{operation.name} (#{operation.source})" }.join(" and ")
-          raise Error, "#{names} would be written to #{file}.rb#{", which the generator uses" if group.one?}"
-        end
-
-        # Names that differ only in the case of their first letter would define one class twice.
-        def check_constants(nodes)
-          clash = nodes.map(&:const).tally.find { |_, n| n > 1 }&.first
-          raise Error, "#{clash}: more than one type or fragment maps to this name" if clash
         end
 
         def used_fragments(selections, found = [])

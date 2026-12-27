@@ -290,6 +290,14 @@ It runs the block again when the connection is lost, the server cannot be reache
 
 An event between the query and the subscription is still missed. If that matters, let the server send the current state as the first event of the subscription. In graphql-ruby, that is what the `subscribe` method of the subscription class returns.
 
+In a Rails app, start such a process with a rake task that depends on `:environment`, and not with `bin/rails runner`. The runner treats the whole script as one request, whose query cache goes on returning what it read first, although another process has changed the row. Let each event be a request of its own, so that it gives its database connection back and starts with a fresh `Current`:
+
+```ruby
+GitHubClient::PostUpdated.subscribe(client, id: "1") do |result|
+  Rails.application.executor.wrap { import(result.data!.post_updated.post) }
+end
+```
+
 In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields. An exception among the events is raised at its place, and a block answers every subscription anew. Together they test what your code does when the connection is lost. Pass `max_wait: 0` to `reconnect` there:
 
 ```ruby

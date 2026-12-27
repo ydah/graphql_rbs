@@ -266,7 +266,7 @@ GitHubClient::PostUpdated.subscribe(client, id: "1") do |result|
 end
 ```
 
-`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection is lost first, or the server sends nothing for `timeout` seconds, it raises `GraphqlRbs::StreamInterrupted`, whose `cause` is the network error if there was one. A server that cannot be reached at all raises `GraphqlRbs::ConnectionError`. It does not reconnect, because events sent meanwhile are lost: load the current state again before you subscribe again. Set `timeout` above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
+`subscribe` blocks until the server completes the subscription; `break` ends it earlier. If the connection is lost first, or the server sends nothing for `timeout` seconds, it raises `GraphqlRbs::StreamInterrupted`, whose `cause` is the network error if there was one. A server that cannot be reached at all raises `GraphqlRbs::ConnectionError`. Set `timeout` above the server's keep-alive interval. `GraphqlRbs::Faraday` does not support subscriptions. For another transport, implement `stream` in your `Client`.
 
 For a server that sends them over WebSocket with the [graphql-transport-ws protocol](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md), add `websocket-driver` to your Gemfile and pass a `GraphqlRbs::WebSocket` to `subscribe` instead. It only runs subscriptions, so keep a `GraphqlRbs::HTTP` for queries and mutations:
 
@@ -276,7 +276,21 @@ client = GraphqlRbs::WebSocket.new("wss://example.com/graphql/ws", timeout: 60, 
 
 `connection_params` is what the server receives with `connection_init`, and like `headers` it can be a Hash or a proc. A server that refuses the client closes the connection, so `subscribe` raises `StreamInterrupted` for that too. Its `code` is the WebSocket close code, such as 4403 for "Forbidden" (`nil` when the connection was lost without one). Look at it before you subscribe again. Every subscription opens a connection of its own. While your block runs, the client does not answer the server's pings, and a server may close the connection for that, so hand slow work to a queue or another thread.
 
-In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields. An exception among the events is raised at its place, and a block answers every subscription anew. Together they test what your code does when the connection is lost:
+`subscribe` does not connect again by itself, because the events sent meanwhile are lost. In a process that has to go on, such as a worker, load the current state again and subscribe again in `GraphqlRbs.reconnect`:
+
+```ruby
+GraphqlRbs.reconnect do |error|
+  logger.warn("posts: #{error.message}") if error # nil the first time
+  import(GitHubClient::Post.execute(http, id: "1").data!.post)
+  GitHubClient::PostUpdated.subscribe(client, id: "1") { |result| import(result.data!.post_updated.post) }
+end
+```
+
+It runs the block again when the connection is lost, the server cannot be reached or restarts, or the status is 408, 429 or 5xx. It waits for up to a second first, then up to twice as long every time, but no more than `max_wait: 30` seconds. An error that would only come again, such as a refused token (4403 or 401), is raised, and so is whatever else your block raises. When the server completes the subscription, `reconnect` returns.
+
+An event between the query and the subscription is still missed. If that matters, let the server send the current state as the first event of the subscription. In graphql-ruby, that is what the `subscribe` method of the subscription class returns.
+
+In tests, `client.stub_events(GitHubClient::PostUpdated, { data: first }, { data: second })` registers what `subscribe` yields. An exception among the events is raised at its place, and a block answers every subscription anew. Together they test what your code does when the connection is lost. Pass `max_wait: 0` to `reconnect` there:
 
 ```ruby
 lost = GraphqlRbs::StreamInterrupted.new("the connection was lost")

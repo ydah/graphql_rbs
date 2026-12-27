@@ -286,6 +286,8 @@ module GraphqlRbs
   end
 
   def self.pages: [T < _Connection] () { (String?) -> T? } -> Enumerator[T]
+  def self.reconnect: [T] (?max_wait: Numeric) { (OperationError?) -> T } -> T
+  def self.temporary?: (OperationError error) -> bool
   def self.variables: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.encode: (untyped value) -> untyped
   def self.map: (untyped value, ?Integer depth) { (untyped) -> untyped } -> untyped

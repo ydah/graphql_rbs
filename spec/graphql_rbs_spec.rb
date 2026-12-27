@@ -165,6 +165,47 @@ RSpec.describe GraphqlRbs do
     end
   end
 
+  describe ".reconnect" do
+    let(:waits) { [] }
+
+    before { allow(GraphqlRbs).to receive(:sleep) { |seconds| waits << seconds } }
+
+    it "runs the block again after a connection failed, and tells it why" do
+      errors = [GraphqlRbs::StreamInterrupted.new("restart", code: 1012), GraphqlRbs::ConnectionError.new("refused"),
+                GraphqlRbs::StreamInterrupted.new("lost"), GraphqlRbs::StreamInterrupted.new("slow", code: 4408),
+                GraphqlRbs::HTTPError.new(503, "down"), GraphqlRbs::HTTPError.new(429, "too many")]
+      seen = []
+      result = GraphqlRbs.reconnect(max_wait: 10) do |error|
+        seen << error
+        raise errors[seen.size - 1] if seen.size <= errors.size
+
+        "completed"
+      end
+      expect(result).to eq("completed")
+      expect(seen).to eq([nil, *errors])
+      expect(waits).to match([1, 2, 4, 8, 10, 10].map { |longest| be_between(longest / 2.0, longest) })
+    end
+
+    it "raises what would only come again" do
+      [GraphqlRbs::StreamInterrupted.new("Forbidden", code: 4403), GraphqlRbs::HTTPError.new(401, ""),
+       GraphqlRbs::ResponseError.new([]), EOFError.new].each do |error|
+        expect { GraphqlRbs.reconnect { raise error } }.to raise_error(error)
+      end
+      expect(waits).to be_empty
+    end
+
+    it "waits for a short time again after a connection that lasted" do
+      allow(Process).to receive(:clock_gettime).and_return(0, 1, 0, 1, 0, 60, 0)
+      calls = 0
+      GraphqlRbs.reconnect { raise GraphqlRbs::ConnectionError if (calls += 1) < 4 }
+      expect(waits).to match([1, 2, 1].map { |longest| be_between(longest / 2.0, longest) })
+    end
+
+    it "ends with break" do
+      expect(GraphqlRbs.reconnect { break 1 }).to eq(1)
+    end
+  end
+
   describe GraphqlRbs::Error do
     it "builds the list from the response errors" do
       errors = GraphqlRbs::Error.list([{ "message" => "boom", "path" => ["a", 0], "extensions" => { "code" => "X" } }])

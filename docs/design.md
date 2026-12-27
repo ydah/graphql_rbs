@@ -318,7 +318,7 @@ flowchart LR
 
 購読の操作には、`execute` の代わりに `subscribe` を生成する。イベントごとに `Result` をブロックへ渡し、サーバーが完了を知らせるまで戻らない。`GraphqlRbs::HTTP#stream` は、graphql-sse の「distinct connections mode」で受け取る。1つの購読が1つの POST に対応するので、Net::HTTP だけで実装でき、WebSocket のための依存が増えない。案2の graphql-transport の SSE エンドポイントと、そのままつながる。
 
-完了の通知なしに接続が終わると `StreamInterrupted` になる。通信の例外は `post` と同じくそのまま伝える。自動では再接続しない。切れている間のイベントは失われるので、続きから始められたように見せると、利用者が欠落に気づけないためである。
+完了の通知なしに接続が終わると `StreamInterrupted` になる。通信の例外は `post` と同じくそのまま伝える。自動では再接続しない。切れている間のイベントは失われるので、続きから始められたように見せると、利用者が欠落に気づけないためである。`GraphqlRbs.reconnect` はブロック全体をやり直すので、状態の読み直しをブロックに書ける。
 
 ## 10. 設定ファイル
 

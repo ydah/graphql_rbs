@@ -14,3 +14,9 @@ GraphqlRbs::HTTP.new("https://example.com/", headers: { "X-Token" => "t" })
 GraphqlRbs::HTTP.new("https://example.com/", headers: -> { { "X-Token" => "t" } }, persisted_queries: true)
 GraphqlRbs::WebSocket.new("wss://example.com/", headers: { "X-Token" => "t" }, connection_params: { "token" => 1 })
 GraphqlRbs::WebSocket.new("wss://example.com/", headers: -> { { "X-Token" => "t" } }, connection_params: -> {})
+
+puts(GraphqlRbs.reconnect(max_wait: 5) do |error|
+  warn error.message if error
+  Blog::PostUpdated.subscribe(client, id: "1") { |result| puts result.data!.post_updated.post.title }
+  "completed"
+end.upcase)

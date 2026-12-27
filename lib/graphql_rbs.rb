@@ -45,6 +45,40 @@ module GraphqlRbs
     end
   end
 
+  # Runs the block again whenever a connection fails in it, with the error, which is nil at first. Waits up to a second
+  # before, then up to twice as long every time, but never longer than max_wait. A connection that lasted longer than
+  # that starts over. An error that would only come again, such as a refused token, is raised.
+  #: [T] (?max_wait: Numeric) { (GraphqlRbs::OperationError?) -> T } -> T
+  def self.reconnect(max_wait: 30, &)
+    longest = max_wait #: untyped
+    error = nil #: GraphqlRbs::OperationError?
+    failures = 0
+    started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    begin
+      yield error
+    rescue ConnectionError, StreamInterrupted, HTTPError => e
+      raise unless temporary?(e)
+
+      failures = 0 if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at > longest
+      sleep((0.5 + (rand / 2)) * (2.0**failures).clamp(0, longest)) # not all clients of a server at once
+      failures += 1
+      error = e
+      started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      retry
+    end
+  end
+
+  # The codes from 4400 to 4499 have the meanings of HTTP's statuses.
+  #: (GraphqlRbs::OperationError error) -> bool
+  def self.temporary?(error)
+    case error
+    when HTTPError then error.status >= 500 || [408, 429].include?(error.status)
+    when StreamInterrupted then !(4400..4499).cover?(error.code) || error.code == 4408
+    else true
+    end
+  end
+  private_class_method :temporary?
+
   #: (Hash[String, untyped] variables) -> Hash[String, untyped]
   def self.variables(variables)
     variables.compact.transform_values { |value| encode(value) }

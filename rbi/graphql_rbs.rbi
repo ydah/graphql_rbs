@@ -313,6 +313,13 @@ module GraphqlRbs
   end
   def self.pages(&load); end
 
+  sig do
+    type_parameters(:T)
+      .params(max_wait: Numeric, block: T.proc.params(arg0: T.nilable(OperationError)).returns(T.type_parameter(:T)))
+      .returns(T.type_parameter(:T))
+  end
+  def self.reconnect(max_wait: 30, &block); end
+
   sig { params(variables: T::Hash[String, T.untyped]).returns(T::Hash[String, T.untyped]) }
   def self.variables(variables); end
 

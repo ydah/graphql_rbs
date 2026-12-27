@@ -365,6 +365,29 @@ scalars:
   Money: { coder: "MoneyCoder", type: "Money", sample: "1.00 USD" }
 ```
 
+#### Test a schema of your own
+
+If the server is in the same Ruby application, run the operations against its schema without HTTP. Tests of the server then read results through typed classes, and `generate` finds a misspelled field before they run:
+
+```ruby
+class SchemaClient < GraphqlRbs::Client
+  def initialize(schema, context = {})
+    super()
+    @schema = schema
+    @context = context
+  end
+
+  def post(document, operation_name, variables)
+    @schema.execute(document, operation_name:, variables:, context: @context).to_h
+  end
+end
+
+client = SchemaClient.new(AppSchema, { current_user: user })
+expect(AppClient::PostQuery.execute(client, id: post.id.to_s).data!.post&.title).to eq("Hello")
+```
+
+Point `schema` in the config at a file with `AppSchema.to_definition`. An exception in a resolver reaches the test as it is. Subscriptions do not work with this client.
+
 ## Type checking
 
 ### Sorbet

@@ -4,7 +4,6 @@ require "openssl"
 require "socket"
 require "stringio"
 require "tempfile"
-require "websocket/driver"
 
 RSpec.describe GraphqlRbs::WebSocket do
   # The server's end of one connection. It answers each message with the block's messages; :close and :drop end it.
@@ -50,12 +49,13 @@ RSpec.describe GraphqlRbs::WebSocket do
     end
   end
 
-  define_method(:serve) do |tls: nil, host: "localhost", **options, &answer|
+  # The server closes its socket after the connection has ended, or when hold gets something.
+  define_method(:serve) do |tls: nil, host: "localhost", hold: nil, **options, &answer|
     tcp = TCPServer.new("127.0.0.1", 0)
     server = tls ? OpenSSL::SSL::SSLServer.new(tcp, tls) : tcp
     thread = Thread.new do
       socket = server.accept
-      peer_class.new(socket, &answer).tap(&:run)
+      peer_class.new(socket, &answer).tap(&:run).tap { hold&.pop }
     rescue OpenSSL::SSL::SSLError
       nil
     ensure
@@ -127,6 +127,15 @@ RSpec.describe GraphqlRbs::WebSocket do
     }
   end
 
+  it "does not wait for a server that has closed the connection to close its socket too" do
+    hold = Queue.new
+    client, server = serve(hold: hold) { :close }
+    expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /4403 Forbidden/)
+  ensure
+    hold << true
+    server.join
+  end
+
   it "names the client to use for a query" do
     expect { described_class.new("ws://example.com").post("{ a }", "UserQuery", {}) }
       .to raise_error(ArgumentError, /only runs subscriptions, send UserQuery with a GraphqlRbs::HTTP/)
@@ -138,6 +147,9 @@ RSpec.describe GraphqlRbs::WebSocket do
       client, = serve { |m| m["type"] == "subscribe" ? message : ack }
       expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /the server sent an invalid message: ./)
     end
+    long = ("a".."z").cycle.first(300).join
+    client, = serve { |m| m["type"] == "subscribe" ? long : ack }
+    expect { stream(client) }.to raise_error("the server sent an invalid message: #{long[0, 200]}")
   end
 
   it "raises when the server stays silent for longer than the timeout" do
@@ -147,6 +159,9 @@ RSpec.describe GraphqlRbs::WebSocket do
     silent = TCPServer.new("127.0.0.1", 0)
     client = described_class.new("wss://127.0.0.1:#{silent.addr[1]}/", timeout: 0.1)
     expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /ReadTimeout/)
+
+    allow(Socket).to receive(:tcp) { |_host, _port, connect_timeout:| raise Errno::ETIMEDOUT, "#{connect_timeout} s" }
+    expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /0\.1 s/)
   end
 
   it "raises HTTPError when the server refuses the upgrade" do
@@ -184,6 +199,8 @@ RSpec.describe GraphqlRbs::WebSocket do
     context.cert = certificate
     context.key = key
 
+    sockets = []
+    allow(Socket).to(receive(:tcp).and_wrap_original { |tcp, *to, **o| tcp.call(*to, **o).tap { sockets << _1 } })
     client, = serve(tls: context) { ack }
     expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /certificate verify failed/)
 
@@ -194,8 +211,18 @@ RSpec.describe GraphqlRbs::WebSocket do
       client, = serve(tls: context) { |m| m["type"] == "subscribe" ? [event(1), complete] : ack }
       expect(stream(client)).to eq([{ "data" => { "a" => 1 } }])
 
+      allow(OpenSSL::SSL::SSLSocket).to(receive(:new).and_wrap_original do |create, *args|
+        create.call(*args).tap do |tls|
+          full = [:wait_writable] # what a handshake returns while the socket takes nothing more
+          allow(tls).to(receive(:connect_nonblock).and_wrap_original { |connect, **o| full.shift || connect.call(**o) })
+        end
+      end)
+      client, = serve(tls: context) { |m| m["type"] == "subscribe" ? [event(2), complete] : ack }
+      expect(stream(client)).to eq([{ "data" => { "a" => 2 } }])
+
       client, = serve(tls: context, host: "127.0.0.1") { ack }
       expect { stream(client) }.to raise_error(GraphqlRbs::ConnectionError, /hostname mismatch/)
+      expect(sockets.map(&:closed?)).to eq([true] * 4)
     end
   end
 

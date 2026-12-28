@@ -462,9 +462,11 @@ RSpec.describe GraphqlRbs::HTTP do
           rescue ArgumentError => e
             ended << [n, e.message]
             n == 1 ? number.call(batch, n) : raise # the operation is not sent any more
+          ensure
+            ended << [n, :released]
           end
         end.to raise_error(ArgumentError, "no 2")
-        expect(ended).to eq([[2, "no 2"], [1, "no 2"]])
+        expect(ended).to eq([[2, "no 2"], [2, :released], [1, "no 2"], [1, :released]])
       end
     end
 

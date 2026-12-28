@@ -173,7 +173,7 @@ RSpec.describe GraphqlRbs do
     it "runs the block again after a connection failed, and tells it why" do
       errors = [GraphqlRbs::StreamInterrupted.new("restart", code: 1012), GraphqlRbs::ConnectionError.new("refused"),
                 GraphqlRbs::StreamInterrupted.new("lost"), GraphqlRbs::StreamInterrupted.new("slow", code: 4408),
-                GraphqlRbs::HTTPError.new(503, "down"), GraphqlRbs::HTTPError.new(429, "too many")]
+                GraphqlRbs::HTTPError.new(500, "down"), GraphqlRbs::HTTPError.new(429, "too many")]
       seen = []
       result = GraphqlRbs.reconnect(max_wait: 10) do |error|
         seen << error

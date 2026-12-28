@@ -4,6 +4,7 @@ require "graphql_rbs/codegen"
 require "graphql_rbs/testing"
 require "json"
 require "open3"
+require "rake"
 require "securerandom"
 require "socket"
 require "stringio"
@@ -45,6 +46,23 @@ RSpec.describe GraphqlRbs::Codegen do
     run = ->(flag) { IO.popen([RbConfig.ruby, "-W0", "-Ilib", "exe/graphql-rbs", flag], &:read) }
     expect(run.call("--help")).to include("graphql-rbs generate", "graphql-rbs schema fetch URL", "--header")
     expect(run.call("--version")).to eq("graphql-rbs #{GraphqlRbs::VERSION}\n")
+    expect { expect { cli("--version") }.to raise_error(SystemExit) }
+      .to output(/ #{Regexp.escape(GraphqlRbs::VERSION)}\n\z/o).to_stdout
+  end
+
+  it "writes only to the directories and files of the config, wherever it runs" do
+    config = project(@dir, { "user.graphql" => query }, schema,
+                     "output" => { "ruby" => "gen", "rbs" => "sig/gen", "rbi" => "rbi/gen" },
+                     "testing" => "spec/samples.rb", "persisted_documents" => "config/persisted.json")
+    tree = -> { Dir.glob("**/*", base: @dir).select { |path| File.file?(File.join(@dir, path)) } }
+    before = tree.call
+    Dir.mktmpdir do |other|
+      Dir.chdir(other) { expect(cli("generate", "-c", config).first).to eq(0) }
+      expect(Dir.children(other)).to eq([])
+    end
+    expect(tree.call - before)
+      .to contain_exactly("config/persisted.json", "gen/index.rb", "gen/user_query.rb", "rbi/gen/user_query.rbi",
+                          "sig/gen/user_query.rbs", "spec/samples.rb")
   end
 
   it "gives a coder the whole value of a scalar that is an array in Ruby" do
@@ -202,6 +220,40 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(status).to eq(0)
     end
 
+    # In this process. Takes a step whenever the command waits for a change, and ends it after the last one.
+    def watch_steps(config, *steps)
+      out = StringIO.new
+      command = GraphqlRbs::Codegen::CLI.new(out:, err: out)
+      allow(command).to(receive(:sleep) { steps.empty? ? raise(Interrupt) : steps.shift.call })
+      [command.run(["generate", "--watch", "-c", config]), out.string]
+    end
+
+    it "generates once for each change, and loads the schema only when it or the config has changed" do
+      loads = []
+      allow(GraphqlRbs::Codegen::SchemaLoader).to(receive(:load).and_wrap_original do |load, path|
+        loads << File.basename(path)
+        load.call(path)
+      end)
+      write = ->(name, text) { -> { File.write(File.join(@dir, name), text) } }
+      add = ->(name) { write.call("ops/#{name.downcase}.graphql", "query #{name} { user(id: 1) { id } }") }
+      nothing = -> {}
+      status, out = watch_steps(
+        config, nothing, add.call("More"), nothing, write.call("ops/more.graphql", "query More { nope }"),
+        write.call("schema.graphql", schema.sub("type Query {", "type Query { nope: Int")), nothing,
+        write.call("graphql_rbs.yml", "schema: ["), nothing, add.call("Last"),
+        -> { project(@dir, {}, File.read(File.join(@dir, "schema.graphql")), "namespace" => "Other") }
+      )
+      renamed = ->(name) { "warning: #{name}::UserQuery::User#hash: hash is reserved in Ruby; generated as hash_\n" }
+      generated_at = /\Agraphql-rbs: generated at \d\d:\d\d:\d\d\n\z/
+      expect(out.lines).to match([*[renamed["Api"], generated_at] * 2,
+                                  start_with("graphql-rbs: ops/more.graphql:1:14: Field 'nope' doesn't exist"),
+                                  renamed["Api"], generated_at, match(/\Agraphql-rbs: .*graphql_rbs\.yml/),
+                                  renamed["Other"], generated_at])
+      expect([status, loads]).to eq([0, ["schema.graphql"] * 3])
+      expect(generated).to eq(%w[last.rb more.rb user_query.rb])
+      expect(File.read(File.join(@dir, "gen/more.rb"))).to include("module Other", "nope")
+    end
+
     it "is not for other commands" do
       expect(cli("check", "--watch", "-c", config)).to match([1, "", /\AUsage:/])
     end
@@ -221,15 +273,14 @@ RSpec.describe GraphqlRbs::Codegen do
     end
 
     it "names the other files when more have changed than anyone reads the differences of" do
-      stub_const("GraphqlRbs::Codegen::Writer::MAX_DIFFS", 1)
+      operations = ("a".."f").to_h { |name| ["#{name}.graphql", "query #{name} { user(id: 1) { id } }"] }
+      config = project(@dir, operations, schema)
       cli("generate", "-c", config)
-      %w[gen/user_query.rb sig/gen/user_query.rbs].each do |name|
-        path = File.join(@dir, name)
-        File.write(path, "#{File.read(path)}# edited\n")
-      end
+      Dir[File.join(@dir, "{gen/?.rb,sig/gen/?.rbs}")].each { |path| File.write(path, "#{File.read(path)}# edited\n") }
       _, out, = cli("check", "-c", config)
-      expect([out.scan("-# edited").size, out.scan("differs: ").size]).to eq([1, 1])
-      expect(out).to start_with("--- gen/user_query.rb (on disk)").and end_with("differs: sig/gen/user_query.rbs\n")
+      expect(out.scan("-# edited").size).to eq(10)
+      expect(out).to start_with("--- gen/a.rb (on disk)")
+        .and end_with("\ndiffers: sig/gen/e.rbs\ndiffers: sig/gen/f.rbs\n")
     end
 
     Dir[File.expand_path("../../test/typecheck/cases/*", __dir__)].each do |dir|
@@ -251,6 +302,15 @@ RSpec.describe GraphqlRbs::Codegen do
       cli("generate", "-c", config)
       expect(Dir.children(File.join(@dir, "gen")).sort).to eq(%w[index.rb mine.rb user_query.rb])
       expect(cli("check", "-c", config).first).to eq(0)
+    end
+
+    it "takes a file for a generated one only when one of its first four lines says so" do
+      cli("generate", "-c", config)
+      { 3 => "old.rb", 4 => "mine.rb" }.each do |lines, name|
+        File.write(File.join(@dir, "gen", name),
+                   "#{"#\n" * lines}# Code generated by graphql_rbs-codegen. DO NOT EDIT.\n")
+      end
+      expect(cli("check", "-c", config).first(2)).to eq([1, "stale: gen/old.rb\n"])
     end
   end
 
@@ -313,6 +373,14 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(File.read(File.join(@dir, "gen/user_query.rb"))).to include("attr_reader :hash_", 'hash_: h["hash"]')
   end
 
+  it "keeps the methods that every generated object has" do
+    names = %w[to_h toJson as_json deconstructKeys to_graphql initialize]
+    config = project(@dir, { "q.graphql" => "query Q { #{names.join(" ")} }" },
+                     "type Query { #{names.map { |name| "#{name}: Int" }.join(" ")} }")
+    expect(cli("generate", "-c", config).last.scan(/generated as (\w+)/).flatten)
+      .to eq(%w[to_h_ to_json_ as_json_ deconstruct_keys_ to_graphql_ initialize_])
+  end
+
   it "keeps apart enum values whose names differ only in case, as in GitLab's schema" do
     sorts = "type Query { x(sort: Sort): Sort }\nenum Sort { created_asc CREATED_ASC Created_asc other }\n"
     config = project(@dir, { "q.graphql" => "query Q($sort: Sort) { x(sort: $sort) }" }, sorts)
@@ -370,6 +438,14 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(File.read(File.join(@dir, "gen/upload.rb"))).to match(/class Upload\b/)
   end
 
+  it "renames an operation that would hide the class of a scalar" do
+    money = { "coder" => "GraphqlRbs::Scalars::Passthrough", "type" => "Money" }
+    config = project(@dir, { "q.graphql" => "query Money { a: x }\n" }, "scalar Cash\ntype Query { x: Cash }\n",
+                     "scalars" => { "Cash" => money })
+    expect(cli("generate", "-c", config))
+      .to eq([0, "", "warning: Api: Money would hide a constant that the generated code uses; generated as Money_\n"])
+  end
+
   it "sends the operation's own name when the class name differs" do
     api = load_generated({ "q.graphql" => "query getUser { user(id: 1) { id } }\n" })
     expect(api::GetUser::OPERATION_NAME).to eq("getUser")
@@ -389,6 +465,30 @@ RSpec.describe GraphqlRbs::Codegen do
       fragment B on User { id }
     GRAPHQL
     expect(api::Q::Data.from_h({ "user" => { "best" => { "id" => "1" } } }).user.best).to be_a(api::Fragments::B)
+  end
+
+  it "gives a fragment only the fields that every object it is for has" do
+    api = load_generated({ "q.graphql" => <<~GRAPHQL }, "#{schema}type Team implements Node { id: ID! }\n")
+      query Q { user(id: 1) { ...OnUser } node(id: 1) { ...OnNode ...OnUser } }
+      fragment OnUser on User { name ... on Node { id } }
+      fragment OnNode on Node { id ... on User { name } }
+    GRAPHQL
+    expect([api::Fragments::OnUser, api::Fragments::OnNode].map(&:instance_methods)).to eq([%i[name id], [:id]])
+    node = ->(type, **rest) { api::Q::Data.from_h({ "node" => { "__typename" => type, "id" => "1", **rest } }).node }
+    expect(node.call("User", "name" => "a").to_h).to eq({ id: "1", name: "a" })
+    expect(node.call("Team").to_h).to eq({ id: "1" })
+  end
+
+  it "does not give an object the module of a fragment that may be absent" do
+    api = load_generated({ "q.graphql" => <<~GRAPHQL })
+      query Q($x: Boolean!) { user(id: 1) { ...F ...F ...G @include(if: $x) } }
+      fragment F on User { id }
+      fragment G on User { name }
+    GRAPHQL
+    user = api::Q::Data.from_h({ "user" => { "id" => "1" } }).user
+    expect([user.to_h, user.is_a?(api::Fragments::F), user.is_a?(api::Fragments::G)])
+      .to eq([{ id: "1", name: nil }, true, false])
+    expect(File.read(File.join(@dir, "gen/q.rb")).scan(/include .*/)).to eq(["include #{api}::Fragments::F"])
   end
 
   describe "errors" do
@@ -438,6 +538,12 @@ RSpec.describe GraphqlRbs::Codegen do
       )
     end
 
+    it "finds a scalar without a coder in an input object that contains itself" do
+      types = "scalar Time\ninput By { and: By at: Time }\ntype Query { x(by: By): Int }\n"
+      expect(error_for({ "q.graphql" => "query Q($by: By) { x(by: $by) }\n" }, types))
+        .to eq("ops/q.graphql:1:9: custom scalar Time has no coder; add it under scalars: in the config")
+    end
+
     it "rejects a fragment's conditional object that another selection makes appear without the fragment's fields" do
       operations = { "q.graphql" => "query Q($x: Boolean!) { user { ...F best { id } } }\n" \
                                     "fragment F on User { best @include(if: $x) { name } }\n" }
@@ -457,6 +563,9 @@ RSpec.describe GraphqlRbs::Codegen do
     it "rejects two response keys that map to the same Ruby name" do
       message = error_for({ "q.graphql" => "query Q { user(id: 1) { fooBar foo_bar } }\n" }, schema)
       expect(message).to eq("Api::Q::User: more than one field maps to the Ruby name foo_bar")
+      operations = { "q.graphql" => query, "f.graphql" => "fragment F on User { fooBar foo_bar }\n" }
+      expect(error_for(operations, schema))
+        .to eq("Api::Fragments::F: more than one field maps to the Ruby name foo_bar")
     end
 
     it "rejects fragments and types whose names differ only in the first letter's case" do
@@ -658,6 +767,7 @@ RSpec.describe GraphqlRbs::Codegen do
         "(Integer | Float)?" => "T.nilable(T.any(Integer, Float))", "untyped?" => "T.untyped",
         "[String, Foo::Bar]" => "[String, Foo::Bar]", "Money[Integer]" => "Money[Integer]", "nil" => "NilClass",
         "Comparable & _Each[String]" => "T.all(Comparable, T.untyped)", "singleton(Foo)" => "T.class_of(Foo)",
+        '"a" | "b"' => "String", "true | false" => "T.any(TrueClass, FalseClass)",
         '"a" | "b" | 1' => "T.any(String, Integer)", "true" => "TrueClass", "^() -> void" => "T.untyped"
       }.each { |rbs, sorbet| expect(GraphqlRbs::Codegen::RbiEmitter.type(rbs)).to eq(sorbet) }
     end
@@ -687,6 +797,19 @@ RSpec.describe GraphqlRbs::Codegen do
     end
 
     def data(...) = GraphqlRbs::Testing.data(operation, ...)
+
+    it "leaves an override of the wrong kind to the operation, which cannot decode it" do
+      wrong = { users: "x", node: 1, thing: nil }
+      expect(data(wrong)).to eq({ "user" => nil, **wrong.transform_keys(&:to_s) })
+      expect(data(user: "x", users: [1])).to include("user" => "x", "users" => [1])
+    end
+
+    { "String" => "money", "Integer" => 1, "Float" => 1.0, "bool" => true, "untyped" => {} }.each do |type, sample|
+      it "takes #{sample.inspect} for a scalar of the type #{type} that has no coder" do
+        @money = { "coder" => "GraphqlRbs::Scalars::Passthrough", "type" => type }
+        expect(data(user: {})["user"]["money"]).to eq(sample)
+      end
+    end
 
     it "fills in what the overrides leave out" do
       expect(data).to eq({ "user" => nil, "users" => [], "thing" => { "id" => "id" },
@@ -752,12 +875,48 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(data(user: {})["user"]["money"]).to eq({ "cents" => 5 })
     end
 
+    it "asks for one of a type that it does not know, too" do
+      @money = { "coder" => "GraphqlRbs::Scalars::Passthrough", "type" => "Money" }
+      expect { data(user: {}) }.to raise_error(ArgumentError, /\Agive user.money/)
+    end
+
     it "asks for a value when a custom coder has no sample" do
-      @money = { "coder" => "MoneyCoder" }
+      @money = { "coder" => "MoneyCoder", "type" => "String" }
       expect(data["user"]).to be_nil
       expect { data(user: {}) }
         .to raise_error(ArgumentError, "give user.money, or set scalars.Money.sample in the config")
     end
+  end
+
+  it "writes each field on a line of its own, and nothing for an object without fields" do
+    types = <<~GRAPHQL
+      scalar Money
+      interface Node { id: ID! }
+      type User implements Node { id: ID! name: String! money: [Money!] }
+      type Org implements Node { id: ID! }
+      type Query { node: Node! }
+    GRAPHQL
+    money = { "coder" => "GraphqlRbs::Scalars::Passthrough", "type" => "untyped", "sample" => [] }
+    config = project(@dir, { "q.graphql" => "query Q { node { ... on User { name money } } }" }, types,
+                     "testing" => "samples.rb", "scalars" => { "Money" => money })
+    expect(cli("generate", "-c", config)).to eq([0, "", ""])
+    expect(File.read(File.join(@dir, "samples.rb"))).to end_with(<<~RUBY)
+      GraphqlRbs::Testing.register("Api::Q", {
+        "node" => [:union, {
+          "User" => {
+            "name" => [:value, "name"],
+            "money" => [:null, [:list, [:value, []]]],
+          },
+        }, {}],
+      })
+    RUBY
+    expect(File.read(File.join(@dir, "gen/q.rb"))).to include(<<~RUBY.gsub(/^/, "      "))
+      class Other < GraphqlRbs::Object
+        #: -> void
+        def initialize
+          freeze
+        end
+    RUBY
   end
 
   it "writes and checks the persisted documents by the SHA-256 of DOCUMENT" do
@@ -781,6 +940,42 @@ RSpec.describe GraphqlRbs::Codegen do
       File.write(File.join(@dir, "Rakefile"), rakefile)
       Open3.capture2e({ "CONFIG" => nil, "HEADER" => nil }, RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__),
                       Gem.bin_path("rake", "rake"), *args, chdir: @dir)
+    end
+
+    # In this process. Returns the exit status and what the task writes.
+    def task(name, *args, **env)
+      out = StringIO.new
+      stub_const("ENV", ENV.to_h.except("CONFIG", "HEADER").merge(env.transform_keys(&:to_s)))
+      allow(GraphqlRbs::Codegen::CLI).to(receive(:new).and_wrap_original { |create| create.call(out:, err: out) })
+      Rake.with_application do
+        load File.expand_path("../../lib/graphql_rbs/codegen/tasks.rb", __dir__)
+        Rake::Task[name].invoke(*args)
+      end
+      [0, out.string]
+    rescue SystemExit => e
+      [e.status, out.string]
+    end
+
+    it "take the config and a header from the environment, and fail with the command" do
+      expect(task("graphql_rbs:check", CONFIG: config)).to match([1, /missing: gen/])
+      expect(task("graphql_rbs:generate", CONFIG: config)).to match([0, /\Awarning: /])
+      expect(task("graphql_rbs:check", CONFIG: config)).to match([0, /\Awarning: /])
+      expect(Dir.chdir(@dir) { task("graphql_rbs:check") }).to match([0, /\Awarning: /])
+      expect(task("graphql_rbs:schema:fetch", "http://127.0.0.1:1/", CONFIG: config)).to match([1, /refused/i])
+      expect(task("graphql_rbs:schema:fetch", "http://127.0.0.1:1/", CONFIG: config, HEADER: "token"))
+        .to match([1, /-H expected "Name: value"/])
+    end
+
+    it "load the generator when they run" do
+      main = TOPLEVEL_BINDING.receiver
+      allow(main).to receive(:require).and_call_original
+      task("graphql_rbs:check", CONFIG: config)
+      expect(main).to have_received(:require).with("graphql_rbs/codegen")
+    end
+
+    it "are not for an app without Rails, which can load the gem all the same" do
+      expect(load(File.expand_path("../../lib/graphql_rbs-codegen.rb", __dir__))).to be(true)
+      expect(defined?(GraphqlRbs::Codegen::Railtie)).to be_nil
     end
 
     it "run the command with the project's config" do
@@ -894,8 +1089,8 @@ RSpec.describe GraphqlRbs::Codegen do
 
     it "writes all that the server tells about its schema to the config's schema file, as SDL" do
       config = project(@dir, {}, "")
-      seen = fetch(sdl, "-c", config, "-H", "Authorization: bearer x")
-      expect(seen.map(&:first)).to all(match(/^authorization: bearer x\r$/i))
+      seen = fetch(sdl, "-c", config, "-H", "Authorization: bearer x", "-H", "Origin:http://localhost:3000")
+      expect(seen.map(&:first)).to all(match(/^authorization: bearer x\r$/i).and(match(%r{^origin: http://localhost:3000\r$}i)))
       expect(File.read(File.join(@dir, "schema.graphql"))).to eq(GraphQL::Schema.from_definition(sdl).to_definition)
     end
 

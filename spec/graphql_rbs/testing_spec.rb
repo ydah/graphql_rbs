@@ -60,8 +60,9 @@ RSpec.describe GraphqlRbs::Testing::StubClient do
     expect { post }.to raise_error(lost)
   end
 
-  it "rejects data the operation cannot decode, and calls that have no response" do
+  it "rejects data and errors the operation cannot decode, and calls that have no response" do
     expect { client.stub(operation, data: { nom: "a" }) }.to raise_error(GraphqlRbs::DecodeError, /at name/)
+    expect { client.stub(operation, errors: [{ path: ["name"] }]) }.to raise_error(KeyError, /message/)
     expect { post }.to raise_error(ArgumentError, "no response is stubbed for getUser")
   end
 end

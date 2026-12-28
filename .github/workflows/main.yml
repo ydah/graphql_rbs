@@ -68,7 +68,8 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Type-check generated code with Steep and the pinned Sorbet
-        run: bundle exec rake typecheck
-      - name: Check generated clients for random schemas
-        run: bundle exec rake fuzz
+      - parallel:
+          - name: Type-check generated code with Steep and the pinned Sorbet
+            run: bundle exec rake typecheck
+          - name: Check generated clients for random schemas
+            run: bundle exec rake fuzz

@@ -55,6 +55,25 @@ RSpec.describe "GraphqlRbs::HTTP#stream" do
     end
   end
 
+  it "takes a byte order mark only for one at the start of the stream" do
+    {
+      "\uFEFFdata: a\n\n\uFEFFdata: b\n\n" => [%w[message a]],
+      "\n\uFEFFdata: a\n\ndata: b\n\n" => [%w[message b]]
+    }.each do |body, expected|
+      events = []
+      GraphqlRbs::EventStream.new.feed(body) { |*event| events << event }
+      expect(events).to eq(expected)
+    end
+  end
+
+  it "raises an HTTPError for an event that is not a GraphQL response" do
+    serve(sse, "event: next\ndata: {\"oops\":1}\n\n") do |client, _|
+      expect { stream(client) }.to raise_error(GraphqlRbs::HTTPError) { |error|
+        expect([error.status, error.body]).to eq([200, '{"oops":1}'])
+      }
+    end
+  end
+
   it "raises when the connection ends before the operation completes" do
     serve(sse, "event: next\ndata: {\"data\":{}}\n\n") do |client, _|
       expect { stream(client) }.to raise_error(GraphqlRbs::StreamInterrupted, /stream of S/)

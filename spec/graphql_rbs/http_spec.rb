@@ -237,6 +237,18 @@ RSpec.describe GraphqlRbs::HTTP do
     end
   end
 
+  it "sends a file that only has what Net::HTTP reads it with" do
+    io = Class.new do
+      def initialize(text) = @text = StringIO.new(text)
+      def read(...) = @text.read(...)
+      def readpartial(...) = @text.readpartial(...)
+    end
+    serve(["200 OK", '{"data":{"a":1}}']) do |url, requests|
+      described_class.new(url).post("{ a }", "Q", { "f" => GraphqlRbs::Upload.new(io.new("content"), filename: "a") })
+      expect(requests.first.last).to include("\r\n\r\ncontent\r\n")
+    end
+  end
+
   it "does not take a file that cannot be read for a failed connection" do
     Dir.mktmpdir do |dir|
       upload = GraphqlRbs::Upload.new(File.new(dir))
@@ -343,6 +355,16 @@ RSpec.describe GraphqlRbs::HTTP do
     expect(GraphqlRbs::HTTPError.new(500, empty).message).to eq("HTTP 500: #{empty}")
   end
 
+  it "shows only the start of a long answer, and leaves a text that is not HTML as it is" do
+    text = "a < b and c > d "
+    long = ("a".."z").cycle.first(300).join
+    {
+      text => text, long => long[0, 200], "<p>#{long}</p>" => long[0, 200],
+      # Only so much of a page is searched for its text.
+      "<p>#{" " * 99_996}ab" => "a"
+    }.each { |body, message| expect(GraphqlRbs::HTTPError.new(500, body).message).to eq("HTTP 500: #{message}") }
+  end
+
   it "raises ConnectionError for whatever else fails on the way" do
     {
       "hello\r\n\r\n" => Net::HTTPBadResponse,
@@ -420,6 +442,10 @@ RSpec.describe GraphqlRbs::HTTP do
       expect(client.batch([]) { raise "not called" }).to eq([])
       expect(client.batch([1]) { |_batch, n| n }).to eq([1])
       expect(batches.size).to eq(1)
+    end
+
+    it "runs the blocks in fibers that a scheduler leaves alone" do
+      expect(GraphqlRbs::Client.new.batch([1]) { Fiber.current.blocking? }).to eq([true])
     end
 
     it "gives the blocks all that an enumerator yields, such as an index" do
@@ -594,6 +620,17 @@ RSpec.describe GraphqlRbs::HTTP do
       end
     end
 
+    it "keeps a connection until it has been idle for longer than keep_alive" do
+      serve_connections do |url|
+        now = 0.0
+        allow(Process).to receive(:clock_gettime) { now }
+        client = described_class.new(url, keep_alive: 0)
+        expect(Array.new(2) { connection(client) }).to eq([1, 1])
+        now = 1.0
+        expect(connection(client)).to eq(2)
+      end
+    end
+
     it "does not send an operation again after a failure, nor reuse the failed connection" do
       serve_connections do |url|
         client = described_class.new(url, keep_alive: 5)
@@ -633,6 +670,8 @@ RSpec.describe GraphqlRbs::HTTP do
         connection(client)
         child = IO.popen("-") { |io| io ? io.read : print(connection(client)) }
         expect([child, connection(client)]).to eq(["2", 1])
+        allow(Process).to receive(:pid).and_return(0) # what the child does, but where a test can see it
+        expect(Array.new(2) { connection(client) }).to eq([3, 3])
       end
     end
   end

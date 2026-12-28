@@ -18,8 +18,9 @@ module Typecheck
 
   def run(names)
     names = Dir.children(CASES).sort if names.empty?
-    failures = check_runtime.map { |f| "runtime: #{f}" } +
-               names.flat_map { |name| check_case(File.join(CASES, name)).map { |f| "#{name}: #{f}" } }
+    checks = { "runtime" => method(:check_runtime) }
+    names.each { |name| checks[name] = -> { check_case(File.join(CASES, name)) } }
+    failures = checks.map { |name, check| Thread.new { check.call.map { |f| "#{name}: #{f}" } } }.flat_map(&:value)
     failures.each { |f| warn f }
     puts "#{names.size} cases, #{failures.size} failures"
     failures

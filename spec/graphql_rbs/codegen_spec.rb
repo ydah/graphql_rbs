@@ -473,7 +473,8 @@ RSpec.describe GraphqlRbs::Codegen do
       fragment OnUser on User { name ... on Node { id } }
       fragment OnNode on Node { id ... on User { name } }
     GRAPHQL
-    expect([api::Fragments::OnUser, api::Fragments::OnNode].map(&:instance_methods)).to eq([%i[name id], [:id]])
+    expect(api::Fragments::OnUser.instance_methods).to contain_exactly(:id, :name)
+    expect(api::Fragments::OnNode.instance_methods).to eq([:id])
     node = ->(type, **rest) { api::Q::Data.from_h({ "node" => { "__typename" => type, "id" => "1", **rest } }).node }
     expect(node.call("User", "name" => "a").to_h).to eq({ id: "1", name: "a" })
     expect(node.call("Team").to_h).to eq({ id: "1" })

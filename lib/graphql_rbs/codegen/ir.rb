@@ -338,7 +338,7 @@ module GraphqlRbs
           when FragmentModule then Named.new(kind: :module, const: node.const, rbs: node.const)
           when Union
             consts = [*node.variants.map { |_, k| k.const }, node.fallback&.const].compact
-            Named.new(kind: :union, const: node.const, rbs: consts.size == 1 ? consts.first : "(#{consts.join(" | ")})")
+            Named.new(kind: :union, const: node.const, rbs: "(#{consts.join(" | ")})")
           else Named.new(kind: :object, const: node.const, rbs: node.const)
           end
         end

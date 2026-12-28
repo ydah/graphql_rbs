@@ -1,6 +1,8 @@
 # typed: strict
 # frozen_string_literal: true
 
+require "cgi/escape"
+
 module GraphqlRbs
   # One entry of the "errors" array of a GraphQL response.
   class Error
@@ -80,7 +82,20 @@ module GraphqlRbs
       text = body.encoding == Encoding::BINARY ? body.dup.force_encoding(Encoding::UTF_8) : body
       @body = text.valid_encoding? ? text : body #: String
       @headers = headers
-      super("HTTP #{status}: #{text[0, 200].to_s.scrub}")
+      super("HTTP #{status}: #{excerpt(text)}")
+    end
+
+    private
+
+    # An error page of a server says what is wrong after its styles and scripts.
+    #: (String text) -> String
+    def excerpt(text)
+      start = text[0, 200].to_s.scrub
+      return start unless start.lstrip.start_with?("<")
+
+      markup = %r{<head\b.*?</head>|<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->|<[^>]*>}mi
+      words = CGI.unescapeHTML(text[0, 100_000].to_s.scrub.gsub(markup, " ")).split.join(" ")
+      words.empty? ? start : words[0, 200].to_s
     end
   end
 

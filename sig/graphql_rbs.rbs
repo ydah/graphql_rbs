@@ -17,6 +17,7 @@ module GraphqlRbs
     attr_reader body: String
     attr_reader headers: Hash[String, String]
     def initialize: (Integer status, String body, ?Hash[String, String] headers) -> void
+    private def excerpt: (String text) -> String
   end
 
   class StreamInterrupted < OperationError

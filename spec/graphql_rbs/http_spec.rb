@@ -328,6 +328,21 @@ RSpec.describe GraphqlRbs::HTTP do
     expect(GraphqlRbs::HTTPError.new(503, "メンテナンス中です".b).body).to eq("メンテナンス中です")
   end
 
+  it "says what an HTML error page says" do
+    page = <<~HTML
+      <!DOCTYPE html>
+      <html><head><title>Exception caught</title><style>#{"a { color: red } " * 50}</style></head>
+      <body><!-- layout --><script>go("<b>")</script>
+        <h1>InvalidAuthenticityToken\n in GraphqlController#execute</h1><p>Can&#39;t verify CSRF token</p></body></html>
+    HTML
+    error = GraphqlRbs::HTTPError.new(422, page)
+    expect(error.message)
+      .to eq("HTTP 422: InvalidAuthenticityToken in GraphqlController#execute Can't verify CSRF token")
+    expect(error.body).to eq(page)
+    empty = "<html><head><title>App</title></head><body></body></html>"
+    expect(GraphqlRbs::HTTPError.new(500, empty).message).to eq("HTTP 500: #{empty}")
+  end
+
   it "raises ConnectionError for whatever else fails on the way" do
     {
       "hello\r\n\r\n" => Net::HTTPBadResponse,

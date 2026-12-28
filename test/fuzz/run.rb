@@ -39,6 +39,16 @@ class FuzzCase
     end
   end
 
+  # The same for every seed, and slow to load.
+  def self.environment
+    @environment ||= begin
+      loader = RBS::EnvironmentLoader.new
+      %w[date time bigdecimal uri].each { |library| loader.add(library:) }
+      loader.add(path: Pathname(File.join(ROOT, "sig")))
+      RBS::Environment.from_loader(loader)
+    end
+  end
+
   def initialize(seed)
     @seed = seed
     @operation = RandomOperation.new(Random.new(seed))
@@ -126,10 +136,11 @@ class FuzzCase
   end
 
   def type_checker
-    loader = RBS::EnvironmentLoader.new
-    %w[date time bigdecimal uri].each { |library| loader.add(library:) }
-    [File.join(ROOT, "sig"), File.join(@dir, "rbs")].each { |path| loader.add(path: Pathname(path)) }
-    builder = RBS::DefinitionBuilder.new(env: RBS::Environment.from_loader(loader).resolve_type_names)
+    loader = RBS::EnvironmentLoader.new(core_root: nil)
+    loader.add(path: Pathname(File.join(@dir, "rbs")))
+    env = self.class.environment.dup
+    loader.load(env:)
+    builder = RBS::DefinitionBuilder.new(env: env.resolve_type_names)
     RBS::Test::TypeCheck.new(self_class: Object, builder:, sample_size: nil, unchecked_classes: [],
                              instance_class: Object, class_class: Class)
   end

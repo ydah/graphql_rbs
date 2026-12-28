@@ -30,6 +30,7 @@ RSpec.describe GraphqlRbs do
       )
       expect(JSON.generate(variables))
         .to eq('{"b":null,"c":"RED","d":[{"name":"x","note":null},{"name":"y"}],"e":[[1,null]]}')
+      expect(GraphqlRbs::NULL.inspect).to eq("GraphqlRbs::NULL")
     end
   end
 
@@ -58,6 +59,7 @@ RSpec.describe GraphqlRbs do
     it "returns the decoded values, with nil only for nullable fields" do
       owners = [{ "at" => 1 }, {}, { "at" => false }]
       expect(decode({ "actor" => { "owners" => owners } }, &:to_s)).to eq(["1", nil, "false"])
+      expect(GraphqlRbs.list([1, false]) { |value| GraphqlRbs.non_null(value) }).to eq([1, false])
     end
 
     it "raises DecodeError with the response path for a missing non-null value" do
@@ -97,7 +99,7 @@ RSpec.describe GraphqlRbs do
       expect(color::RED).to eq(color.new("RED"))
       expect([color::RED.unknown?, unknown.unknown?, unknown.value]).to eq([false, true, "BLUE"])
       expect(color::RED).to be_frozen
-      expect(color::RED.to_graphql).to eq("RED")
+      expect([color::RED.to_graphql, "#{color::RED}"]).to eq(%w[RED RED]) # rubocop:disable Style/RedundantInterpolation
       expect([color::RED.inspect, unknown.inspect]).to match([/ RED>\z/, / BLUE \(unknown\)>\z/])
     end
   end
@@ -126,6 +128,8 @@ RSpec.describe GraphqlRbs do
       found = { build.call(type) => 1 }
       expect([found[build.call(type)], found[build.call(type, other)], found[build.call(Class.new(type))]])
         .to eq([1, nil, nil])
+      expect([Class.new(type), String].map { |any| build.call(type) == any.allocate }).to eq([false, false])
+      expect(build.call(type)).not_to eq(build.call(Class.new(type)))
       expect([build.call(type), build.call(type), build.call(type, other)].uniq.size).to eq(2)
     end
   end
@@ -186,8 +190,26 @@ RSpec.describe GraphqlRbs do
       expect(waits).to match([1, 2, 4, 8, 10, 10].map { |longest| be_between(longest / 2.0, longest) })
     end
 
+    it "takes a timeout, and the codes that are not of HTTP's kind, for a failure of the moment" do
+      errors = [GraphqlRbs::HTTPError.new(408, ""), GraphqlRbs::StreamInterrupted.new("", code: 4399),
+                GraphqlRbs::StreamInterrupted.new("", code: 4500)]
+      GraphqlRbs.reconnect { (error = errors.shift) && raise(error) }
+      expect(waits.size).to eq(3)
+    end
+
+    it "waits between half of the time and all of it, and never longer than max_wait" do
+      allow(GraphqlRbs).to receive(:rand).and_return(0.0, 1.0, 1.0)
+      calls = 0
+      GraphqlRbs.reconnect { raise GraphqlRbs::ConnectionError if (calls += 1) < 3 }
+      calls = 0
+      GraphqlRbs.reconnect(max_wait: 0.5) { raise GraphqlRbs::ConnectionError if (calls += 1) < 2 }
+      expect(waits).to eq([0.5, 2.0, 0.5])
+    end
+
     it "raises what would only come again" do
       [GraphqlRbs::StreamInterrupted.new("Forbidden", code: 4403), GraphqlRbs::HTTPError.new(401, ""),
+       GraphqlRbs::HTTPError.new(407, ""), GraphqlRbs::HTTPError.new(409, ""), GraphqlRbs::HTTPError.new(499, ""),
+       GraphqlRbs::StreamInterrupted.new("", code: 4400), GraphqlRbs::StreamInterrupted.new("", code: 4499),
        GraphqlRbs::ResponseError.new([]), EOFError.new].each do |error|
         expect { GraphqlRbs.reconnect { raise error } }.to raise_error(error)
       end
@@ -195,10 +217,10 @@ RSpec.describe GraphqlRbs do
     end
 
     it "waits for a short time again after a connection that lasted" do
-      allow(Process).to receive(:clock_gettime).and_return(0, 1, 0, 1, 0, 60, 0)
+      allow(Process).to receive(:clock_gettime).and_return(0, 1, 0, 1, 0, 30, 0, 31, 0)
       calls = 0
-      GraphqlRbs.reconnect { raise GraphqlRbs::ConnectionError if (calls += 1) < 4 }
-      expect(waits).to match([1, 2, 1].map { |longest| be_between(longest / 2.0, longest) })
+      GraphqlRbs.reconnect { raise GraphqlRbs::ConnectionError if (calls += 1) < 5 }
+      expect(waits).to match([1, 2, 4, 1].map { |longest| be_between(longest / 2.0, longest) })
     end
 
     it "ends with break" do
@@ -218,13 +240,15 @@ RSpec.describe GraphqlRbs do
     it "decodes and encodes the bundled scalars" do
       time = GraphqlRbs::Scalars::ISO8601Time.decode("2026-01-02T03:04:05Z")
       expect([time.year, GraphqlRbs::Scalars::ISO8601Time.encode(time)]).to eq([2026, "2026-01-02T03:04:05Z"])
-      ["2026-01-02T03:04:05.120Z", "2026-01-02T03:04:05.123456+09:00", "2026-01-02T03:04:05.000000001Z"].each do |text|
+      ["2026-01-02T03:04:05.100Z", "2026-01-02T03:04:05.120Z", "2026-01-02T03:04:05.123456+09:00",
+       "2026-01-02T03:04:05.000000001Z"].each do |text|
         expect(GraphqlRbs::Scalars::ISO8601Time.encode(GraphqlRbs::Scalars::ISO8601Time.decode(text))).to eq(text)
       end
       date = GraphqlRbs::Scalars::ISO8601Date.decode("2026-01-02")
       expect([date.yday, GraphqlRbs::Scalars::ISO8601Date.encode(date)]).to eq([2, "2026-01-02"])
       expect(GraphqlRbs::Scalars::BigDecimal.encode(GraphqlRbs::Scalars::BigDecimal.decode("1.10"))).to eq("1.1")
       expect(GraphqlRbs::Scalars::Passthrough.decode({ "a" => 1 })).to eq({ "a" => 1 })
+      expect(GraphqlRbs::Scalars::Passthrough.encode({ "a" => 1 })).to eq({ "a" => 1 })
     end
 
     it "decodes times as Time.iso8601 does" do

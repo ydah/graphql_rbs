@@ -7,7 +7,7 @@ class RandomOperation
   # An input object of graphql-ruby breaks when an argument replaces its own `class`.
   INPUT_NAMES = NAMES - %w[class]
   DEFAULTS = { "Int" => "7", "Int!" => "7", "Color" => "RED", "[Int!]!" => "[1, 2]", "String" => '"d"' }.freeze
-  NAMING = GraphqlRbs::Codegen::Naming.allocate.tap { |naming| naming.instance_variable_set(:@warnings, []) }
+  NAMING = GraphqlRbs::Codegen::Naming.new(Struct.new(:namespace, :rbi_out, :scalars).new("Fuzz", nil, {}))
 
   Argument = Data.define(:type, :default) do
     def to_s = default ? "#{type} = #{default}" : type

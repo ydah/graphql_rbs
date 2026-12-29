@@ -18,8 +18,7 @@ module GraphqlRbs
       def emit(program)
         @enums = program.types.grep(IR::Enum).to_h { |enum| [enum.const, enum.values.first[1]] }
         operations = program.operations.flat_map do |op|
-          lines = render(object(op.data, op.children))
-          ["", *wrap("GraphqlRbs::Testing.register(#{op.const.inspect}, ", lines, ")")]
+          ["", "GraphqlRbs::Testing.register(#{op.const.inspect}, #{render(object(op.data, op.children))})"]
         end
         ["# frozen_string_literal: true", "#{RubyEmitter::HEADER}. DO NOT EDIT.", "", 'require "graphql_rbs/testing"',
          *operations, ""].join("\n")
@@ -64,32 +63,15 @@ module GraphqlRbs
         end
       end
 
-      # The shape as lines of Ruby, one field per line.
-      def render(shape)
+      # The shape as Ruby, one field per line. The margin is that of the line it starts on.
+      def render(shape, margin = "")
         case shape
-        when Hash then fields(shape)
-        when Array
-          tag, *rest = shape
-          return ["[#{tag.inspect}, #{rest.first.inspect}]"] if %i[value typename sample_missing].include?(tag)
-
-          parts = rest.map { |part| render(part) }
-          wrap("[#{tag.inspect}, ", parts.reduce { |left, right| join(left, right) }, "]")
-        else [shape.inspect]
+        when Hash
+          fields = shape.map { |key, value| "#{margin}  #{key.inspect} => #{render(value, "#{margin}  ")},\n" }
+          fields.empty? ? "{}" : "{\n#{fields.join}#{margin}}"
+        when Array then "[#{shape.map { |part| render(part, margin) }.join(", ")}]"
+        else shape.inspect
         end
-      end
-
-      def fields(shape)
-        return ["{}"] if shape.empty?
-
-        ["{", *shape.flat_map { |key, value| wrap("#{key.inspect} => ", render(value), ",") }.map { |l| "  #{l}" }, "}"]
-      end
-
-      def join(left, right) = [*left[..-2], "#{left.last}, #{right.first}", *right.drop(1)]
-
-      def wrap(prefix, lines, suffix)
-        head, *tail = lines
-        lines = ["#{prefix}#{head}", *tail]
-        [*lines[..-2], "#{lines.last}#{suffix}"]
       end
     end
   end

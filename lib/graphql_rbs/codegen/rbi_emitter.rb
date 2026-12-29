@@ -50,6 +50,7 @@ module GraphqlRbs
 
       def initialize(config)
         @config = config
+        @types = Hash.new { |types, rbs| types[rbs] = self.class.type(rbs) }
       end
 
       def emit(program)
@@ -69,6 +70,8 @@ module GraphqlRbs
               ""])
       end
 
+      def sorbet(rbs) = @types[rbs]
+
       def short(const) = const.split("::").last
 
       def constant(name, type) = "#{name} = T.let(T.unsafe(nil), #{type})"
@@ -81,15 +84,15 @@ module GraphqlRbs
       end
 
       def reader(name, rbs, modifier: nil)
-        method(name, [], "returns(#{self.class.type(rbs)})", modifier:)
+        method(name, [], "returns(#{sorbet(rbs)})", modifier:)
       end
 
       def constructor(fields) = method("initialize", fields, "void")
 
-      def keywords(fields) = fields.map { |f| [f.name, self.class.type(IR.rbs(f.type)), ":"] }
+      def keywords(fields) = fields.map { |f| [f.name, sorbet(IR.rbs(f.type)), ":"] }
 
       def arguments(list)
-        list.map { |a| [a.name, self.class.type(IR.input_rbs(a)), a.optional ? ": nil" : ":"] }
+        list.map { |a| [a.name, sorbet(IR.input_rbs(a)), a.optional ? ": nil" : ":"] }
       end
 
       def from_h(returns) = method("self.from_h", [["h", "T::Hash[String, T.untyped]", ""]], "returns(#{returns})")
@@ -156,7 +159,7 @@ module GraphqlRbs
       def union(node)
         classes = [*node.variants.map { |_, k| k }, node.fallback].compact
         ["module #{short(node.const)}",
-         *body([*classes.map { |k| klass(k) }, from_h(self.class.type(classes.map(&:const).join(" | ")))]), "end"]
+         *body([*classes.map { |k| klass(k) }, from_h(sorbet(classes.map(&:const).join(" | ")))]), "end"]
       end
 
       def result(op)
@@ -165,7 +168,7 @@ module GraphqlRbs
                    "extensions" => "Hash[String, untyped]?" }
         ["class Result < GraphqlRbs::Object",
          *body([*fields.map { |name, rbs| reader(name, rbs) },
-                constructor(fields.map { |name, rbs| [name, self.class.type(rbs), ":"] }),
+                constructor(fields.map { |name, rbs| [name, sorbet(rbs), ":"] }),
                 reader("data!", data)]), "end"]
       end
     end

@@ -39,6 +39,7 @@
 - A fragment that no operation uses gives a warning. It stopped `generate`, also while `--watch` waited for the operation to be written
 - The types of a union or an interface share the classes of what is selected for all of them. `Node::User::Owner` is another name of `Node::Repo::Owner`. For 505 operations of a public project the files are 56 MB, they were 194 MB, and loading them takes a third of the time
 - `generate` names the fields or variables that have the same Ruby name, and says what to do
+- `generate` and `check` warn about a renamed field once, with the number of other classes that rename it. A fragment gave a line for every operation that uses it
 - `generate` names a scalar without a coder once, with the number of its other uses. It wrote a line for every use, which can be a thousand in a large project
 - `generate` says what to write when `documents` names a directory, all operations that would be written to one file, and the syntax errors of all documents
 - `GraphqlRbs::HTTP`, `GraphqlRbs::Faraday` and `GraphqlRbs::WebSocket` raise `GraphqlRbs::ConnectionError` when the network fails, with the original error as its `cause`. They raised that error itself, which could be any of nine classes without a common parent

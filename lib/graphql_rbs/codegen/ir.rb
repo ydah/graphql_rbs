@@ -150,8 +150,6 @@ module GraphqlRbs
           IR.check_constants(@types.values + fragments)
           Program.new(types: @types.values.sort_by(&:const), operations:,
                       fragments: IR.keep_narrowing_overrides(IR.dependency_order(fragments)))
-        ensure
-          @naming.warnings.uniq!
         end
 
         private

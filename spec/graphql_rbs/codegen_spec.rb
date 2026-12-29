@@ -432,6 +432,16 @@ RSpec.describe GraphqlRbs::Codegen do
     expect([status.exitstatus, out]).to eq([0, ""])
   end
 
+  it "warns once about a name that several classes rename" do
+    users = "type Query { user: User users: [User] }\ntype User { hash: Int alias: Int owner: User }"
+    operations = { "a.graphql" => "query A { user { ...F alias owner { ...F } } }\nfragment F on User { hash }",
+                   "b.graphql" => "query B { users { ...F alias } }" }
+    expect(cli("generate", "-c", project(@dir, operations, users)).last.lines(chomp: true)).to eq(
+      ["warning: Api::A::User#hash: hash is reserved in Ruby; generated as hash_ (used in 3 more places)",
+       "warning: Api::A::User#alias: alias is reserved in Ruby; generated as alias_ (used in 1 more place)"]
+    )
+  end
+
   it "renames readers that collide with Ruby methods and warns" do
     status, _, err = cli("generate", "-c", config)
     expect(status).to eq(0)

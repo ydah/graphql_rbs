@@ -27,13 +27,17 @@ module GraphqlRbs
 
       TAKEN = "would hide a constant that the generated code uses"
 
-      attr_reader :warnings
-
       def initialize(config)
-        @warnings = []
+        @renames = []
         @signature_constants = (SIGNATURE_CONSTANTS + [config.namespace.split("::").first, *("T" if config.rbi_out)] +
                                 config.scalars.values.flat_map { |s| s[:type].scan(/(?<![\w:])[A-Z]\w*/) }).to_set
         @reserved_constants = @signature_constants | RESERVED_CONSTANTS
+      end
+
+      # A fragment brings its fields into the class of every operation that uses it, so one name is often taken in many.
+      def warnings
+        alike = @renames.uniq.group_by { |where, text| [where[/[#.]\w+\z/], text] }.values
+        alike.map { |renames| "#{renames[0].join(": ")}#{Codegen.more_places(renames.size - 1)}" }
       end
 
       def snake(name)
@@ -98,13 +102,13 @@ module GraphqlRbs
         names.to_h do |key, name|
           found = name
           found += "_" until key == name || taken.add?(found)
-          @warnings << "#{where}: #{key} and another #{kind} are both #{name}; generated as #{found}" if found != name
+          @renames << [where, "#{key} and another #{kind} are both #{name}; generated as #{found}"] if found != name
           [key, found]
         end
       end
 
       def warn_rename(where, from, to, reason = "is reserved in Ruby")
-        @warnings << "#{where}: #{from} #{reason}; generated as #{to}"
+        @renames << [where, "#{from} #{reason}; generated as #{to}"]
         to
       end
     end

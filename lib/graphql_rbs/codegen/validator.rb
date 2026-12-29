@@ -37,8 +37,7 @@ module GraphqlRbs
       private
 
       def unknown_scalar_error(name, nodes)
-        others = nodes.uniq { |node| [node.filename, node.line, node.col] }.size - 1
-        more = " (used in #{others} more place#{"s" if others > 1})" if others.positive?
+        more = Codegen.more_places(nodes.uniq { |node| [node.filename, node.line, node.col] }.size - 1)
         at(nodes.first, "custom scalar #{name} has no coder; add it under scalars: in the config#{more}")
       end
 

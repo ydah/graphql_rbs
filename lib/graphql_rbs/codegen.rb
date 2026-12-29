@@ -44,6 +44,10 @@ module GraphqlRbs
       raise Error, "#{config.schema}: #{e.duplicated_name} is defined twice"
     end
 
+    def self.more_places(count)
+      " (used in #{count} more place#{"s" if count > 1})" if count.positive?
+    end
+
     def self.unknown_scalars(schema, config)
       names = config.scalars.keys.reject { |name| schema.get_type(name)&.kind&.scalar? }
       names.map { |name| "scalars.#{name} in the config is not a scalar of the schema" }

@@ -461,6 +461,19 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(types).to include("def self.values = [CREATED_ASC_, CREATED_ASC, Created_asc, OTHER]")
   end
 
+  it "keeps apart input fields whose names differ only in case, as in Artsy's schema" do
+    inputs = "input By { partnerID: Int, partner_id: Int, partnerId: Int!, hash: Int }\ntype Query { x(by: By): Int }\n"
+    config = project(@dir, { "q.graphql" => "query Q($by: By) { x(by: $by) }" }, inputs, "namespace" => "InputCase")
+    expect(cli("generate", "-c", config)).to eq([0, "", <<~TEXT])
+      warning: InputCase::Types::By#hash: hash is reserved in Ruby; generated as hash_
+      warning: InputCase::Types::By: partnerID and another field are both partner_id; generated as partner_id_
+      warning: InputCase::Types::By: partnerId and another field are both partner_id; generated as partner_id__
+    TEXT
+    require File.join(@dir, "gen/index")
+    expect(InputCase::Types::By.new(partner_id: 1, partner_id_: 2, partner_id__: 3, hash_: 4).to_graphql)
+      .to eq({ "partner_id" => 1, "partnerID" => 2, "partnerId" => 3, "hash" => 4 })
+  end
+
   it "adds __typename to abstract selections once" do
     document = described_class.generate(GraphqlRbs::Codegen::Config.load(config)).files["ruby"]["user_query.rb"]
     expect(document).to include("node(id: $id) {\n          __typename\n          id\n")
@@ -635,10 +648,10 @@ RSpec.describe GraphqlRbs::Codegen do
 
     it "rejects two response keys that map to the same Ruby name" do
       message = error_for({ "q.graphql" => "query Q { user(id: 1) { fooBar foo_bar } }\n" }, schema)
-      expect(message).to eq("Api::Q::User: more than one field maps to the Ruby name foo_bar")
+      expect(message).to eq("Api::Q::User: fooBar and foo_bar have the Ruby name foo_bar; give one of them an alias")
       operations = { "q.graphql" => query, "f.graphql" => "fragment F on User { fooBar foo_bar }\n" }
       expect(error_for(operations, schema))
-        .to eq("Api::Fragments::F: more than one field maps to the Ruby name foo_bar")
+        .to eq("Api::Fragments::F: fooBar and foo_bar have the Ruby name foo_bar; give one of them an alias")
     end
 
     it "rejects fragments and types whose names differ only in the first letter's case" do
@@ -661,12 +674,10 @@ RSpec.describe GraphqlRbs::Codegen do
       expect(error_for({ "q.graphql" => "#{two}query Index { user(id: 1) { id } }\n" }, schema).lines.size).to eq(2)
     end
 
-    it "rejects two variables or two input fields that map to the same Ruby name" do
-      sdl = "input By { aB: Int a_b: Int }\ntype Query { x(a: Int, b: Int, by: By): Int }\n"
+    it "rejects two variables that map to the same Ruby name" do
+      sdl = "type Query { x(a: Int, b: Int): Int }\n"
       expect(error_for({ "q.graphql" => "query Q($aB: Int, $a_b: Int) { x(a: $aB, b: $a_b) }\n" }, sdl))
-        .to eq("Api::Q.execute: more than one field maps to the Ruby name a_b")
-      expect(error_for({ "q.graphql" => "query Q($by: By) { x(by: $by) }\n" }, sdl))
-        .to eq("Api::Types::By: more than one field maps to the Ruby name a_b")
+        .to eq("Api::Q.execute: aB and a_b have the Ruby name a_b; rename one of the variables")
     end
 
     it "says which file is missing or cannot be read" do

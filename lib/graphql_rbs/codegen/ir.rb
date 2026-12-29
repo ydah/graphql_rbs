@@ -195,7 +195,7 @@ module GraphqlRbs
             Argument.new(key: v.name, name: @naming.variable_name(v.name, "#{const}.execute"), type:,
                          optional: type.is_a?(Nullable) || !v.default_value.nil?)
           end
-          @naming.unique!(args.map(&:name), "#{const}.execute")
+          @naming.unique!(args, "#{const}.execute", "rename one of the variables")
           required_first(args)
         end
 
@@ -250,7 +250,7 @@ module GraphqlRbs
             field = field(key, contributions, type, scope, "#{const}##{key}") { |node| children << node }
             field.with(override: contributions.any?(&:ctx))
           end
-          @naming.unique!(fields.map(&:name), const)
+          @naming.unique!(fields, const, "give one of them an alias")
           Klass.new(const:, fields:, includes: merged.includes, children:)
         end
 
@@ -264,7 +264,7 @@ module GraphqlRbs
             # Re-declaring a reader an included fragment declares narrows its type; Steep cannot type `super` there.
             field.with(override: contributions.any? { |c| c.ctx && c.ctx.const != const })
           end
-          @naming.unique!(fields.map(&:name), const)
+          @naming.unique!(fields, const, "give one of them an alias")
           FragmentModule.new(const:, fields:, includes: merged.includes - [const], children:)
         end
 
@@ -406,14 +406,14 @@ module GraphqlRbs
         end
 
         def input_fields(type, const)
+          names = @naming.input_names(type.arguments.keys, const)
           fields = type.arguments.values.map do |arg|
             field_type = wrap(arg.type) { |t| input_leaf(t) }
-            name = @naming.method_name(arg.graphql_name, "#{const}##{arg.graphql_name}")
             optional = field_type.is_a?(Nullable) || arg.default_value?
             field_type = field_type.of if type.one_of? # takes no null
-            Argument.new(key: arg.graphql_name, name:, type: field_type, optional:, doc: IR.doc(arg))
+            Argument.new(key: arg.graphql_name, name: names.fetch(arg.graphql_name), type: field_type, optional:,
+                         doc: IR.doc(arg))
           end
-          @naming.unique!(fields.map(&:name), const)
           required_first(fields)
         end
 
@@ -421,7 +421,7 @@ module GraphqlRbs
           const = const_in("#{namespace}::Types", type.graphql_name)
           @types[type.graphql_name] ||= begin
             constants = @naming.enum_constants(type.values.keys, const)
-            values = constants.map { |name, value| [name, value, IR.doc(type.values.fetch(value))] }
+            values = constants.map { |value, name| [name, value, IR.doc(type.values.fetch(value))] }
             Enum.new(const:, values:, doc: IR.doc(type))
           end
           const

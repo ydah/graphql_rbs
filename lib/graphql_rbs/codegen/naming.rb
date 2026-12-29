@@ -75,25 +75,33 @@ module GraphqlRbs
         @signature_constants.include?(name) ? warn_rename(where, name, "#{name}_", TAKEN) : name
       end
 
-      # [[constant, value], ...]. Unlike a field, a value cannot get an alias in the operation. So of the values with
-      # one Ruby name, such as created_asc and CREATED_ASC, the one that is spelled like the constant keeps it.
+      # Ruby names by value, and by input field.
       def enum_constants(values, where)
-        names = values.to_h { |value| [value, enum_constant(value, where)] }
-        taken = names.filter_map { |value, name| name if value == name }.to_set
-        names.map do |value, name|
-          const = name
-          const += "_" until value == name || taken.add?(const)
-          @warnings << "#{where}: #{value} and another value are both #{name}; generated as #{const}" if const != name
-          [const, value]
-        end
+        distinct(values.to_h { |value| [value, enum_constant(value, where)] }, where, "value")
       end
 
-      def unique!(names, where)
-        duplicate = names.tally.find { |_, count| count > 1 }&.first
-        raise Error, "#{where}: more than one field maps to the Ruby name #{duplicate}" if duplicate
+      def input_names(keys, where)
+        distinct(keys.to_h { |key| [key, method_name(key, "#{where}##{key}")] }, where, "field")
+      end
+
+      def unique!(members, where, advice)
+        name, clash = members.group_by(&:name).find { |_, all| all[1] }
+        raise Error, "#{where}: #{clash.map(&:key).join(" and ")} have the Ruby name #{name}; #{advice}" if name
       end
 
       private
+
+      # Unlike a selected field, an enum value or an input field cannot get an alias in the operation. So of those with
+      # one Ruby name, such as created_asc and CREATED_ASC, the one that is spelled like the Ruby name keeps it.
+      def distinct(names, where, kind)
+        taken = names.filter_map { |key, name| name if key == name }.to_set
+        names.to_h do |key, name|
+          found = name
+          found += "_" until key == name || taken.add?(found)
+          @warnings << "#{where}: #{key} and another #{kind} are both #{name}; generated as #{found}" if found != name
+          [key, found]
+        end
+      end
 
       def warn_rename(where, from, to, reason = "is reserved in Ruby")
         @warnings << "#{where}: #{from} #{reason}; generated as #{to}"

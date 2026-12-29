@@ -16,3 +16,6 @@
 - line: 11
   steep: "More keyword arguments are required: ids"
   sorbet: "Missing required keyword argument `ids`"
+- line: 13
+  steep: "`::GitHubClient::AccountsQuery::Accounts::Org::Admin` does not have method `name`"
+  sorbet: "Method `name` does not exist on `GitHubClient::AccountsQuery::Accounts::Org::Admin`"

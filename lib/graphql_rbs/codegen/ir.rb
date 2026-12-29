@@ -19,6 +19,8 @@ module GraphqlRbs
       # variants: [[typename, Klass]]; fallback: the class for possible types with nothing type-specific selected.
       Union = Data.define(:const, :variants, :fallback)
       FragmentModule = Data.define(:const, :fields, :includes, :children)
+      # Another name for a Klass or a Union that is written earlier in the same operation.
+      Alias = Data.define(:const, :node)
       # values: [[constant, GraphQL name, doc]]
       Enum = Data.define(:const, :values, :doc)
       Argument = Data.define(:key, :name, :type, :optional, :doc) do
@@ -161,6 +163,7 @@ module GraphqlRbs
         def const_in(scope, name) = "#{scope}::#{@naming.type_name(name, scope)}"
 
         def operation(op, node, printed)
+          @selected = {}
           const = const_in(namespace, op.name)
           root = @schema.root_type_for_operation(op.operation_type)
           data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], applies_to(root)))
@@ -292,9 +295,20 @@ module GraphqlRbs
             [c.node.selections, child_ctx, others.empty? ? [] : c.conditions, type]
           end
           return fragment_module(const, type, merge(groups, covering(type))) if module_children
-          return klass(const, const, type, merge(groups, applies_to(type))) unless type.kind.abstract?
 
-          union(const, type, groups)
+          shared(const, type, groups) do
+            next union(const, type, groups) if type.kind.abstract?
+
+            klass(const, const, type, merge(groups, applies_to(type)))
+          end
+        end
+
+        # A selection on an interface or in a fragment is there again in the class of every type that it applies to.
+        def shared(const, type, groups)
+          selected = [type, groups.map { |selections, ctx, conditions, _| [selections.object_id, ctx, conditions] }]
+          return Alias.new(const:, node: @selected[selected]) if @selected.key?(selected)
+
+          @selected[selected] = yield
         end
 
         # The fragment's module promises that the object has the fields the fragment selects. Another selection that
@@ -336,6 +350,7 @@ module GraphqlRbs
 
         def composite_leaf(node)
           case node
+          when Alias then composite_leaf(node.node)
           when FragmentModule then Named.new(kind: :module, const: node.const, rbs: node.const)
           when Union
             consts = [*node.variants.map { |_, k| k.const }, node.fallback&.const].compact

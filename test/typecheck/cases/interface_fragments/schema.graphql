@@ -6,17 +6,26 @@ interface Named {
   name: String
 }
 
-type User implements Node & Named {
+interface Account {
+  admin: User!
+  recent: [Node!]!
+}
+
+type User implements Node & Named & Account {
   id: ID!
   name: String!
   login: String!
   bestFriend: User
+  admin: User!
+  recent: [Node!]!
 }
 
-type Org implements Node & Named {
+type Org implements Node & Named & Account {
   id: ID!
   name: String
   members: [User!]!
+  admin: User!
+  recent: [Node!]!
 }
 
 type Repo implements Node {
@@ -29,4 +38,5 @@ type Query {
   node(id: ID!): Node
   nodes(ids: [ID!]!): [Node]!
   viewer: User!
+  accounts: [Account!]!
 }

@@ -18,8 +18,7 @@ module GraphqlRbs
       def emit(program)
         @enums = program.types.grep(IR::Enum).to_h { |enum| [enum.const, enum.values.first[1]] }
         operations = program.operations.flat_map do |op|
-          nodes = op.children.to_h { |child| [child.const, child] }
-          lines = render(object(op.data, nodes))
+          lines = render(object(op.data, op.children))
           ["", *wrap("GraphqlRbs::Testing.register(#{op.const.inspect}, ", lines, ")")]
         end
         ["# frozen_string_literal: true", "#{RubyEmitter::HEADER}. DO NOT EDIT.", "", 'require "graphql_rbs/testing"',
@@ -28,7 +27,8 @@ module GraphqlRbs
 
       private
 
-      def object(node, nodes = node.children.to_h { |child| [child.const, child] })
+      def object(node, children = node.children)
+        nodes = children.map { |child| child.is_a?(IR::Alias) ? child.node : child }.to_h { |child| [child.const, child] }
         node.fields.to_h { |field| [field.key, shape(field.type, field.key, nodes)] }
       end
 

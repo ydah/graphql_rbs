@@ -58,7 +58,7 @@ module GraphqlRbs
           case node
           when GraphQL::Language::Nodes::Field
             type = @schema.get_field(parent, node.name).type.unwrap
-            unknown_scalar(node, type) + (type.kind.composite? ? selection_scalars(node.selections, type) : [])
+            unknown_scalar(node, type) + selection_scalars(node.selections, type)
           when GraphQL::Language::Nodes::InlineFragment
             selection_scalars(node.selections, node.type ? @schema.get_type(node.type.name) : parent)
           else []

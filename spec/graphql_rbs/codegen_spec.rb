@@ -156,6 +156,32 @@ RSpec.describe GraphqlRbs::Codegen do
       .to match([1, "", include("Required arguments cannot be deprecated: Query.a.b")])
   end
 
+  it "writes one class for a selection that several types of an interface share" do
+    nodes = <<~GRAPHQL
+      interface Node { id: ID! owner: User! parent: Node }
+      type User implements Node { id: ID! owner: User! parent: Node name: String }
+      type Repo implements Node { id: ID! owner: User! parent: Node stars: Int }
+      type Query { node: Node other: Node }
+    GRAPHQL
+    operations = <<~GRAPHQL
+      query Shared {
+        node { ...Owned parent { id ... on Repo { stars } } ... on User { name } ... on Repo { stars owner { id } } }
+        other { ...Owned owner { id } }
+        same: other { owner { id } }
+      }
+      fragment Owned on Node { owner { name owner { id } } }
+    GRAPHQL
+    config = project(@dir, { "shared.graphql" => operations }, nodes, "namespace" => "SharedApi")
+    expect(cli("generate", "-c", config)).to eq([0, "", ""])
+    require File.join(@dir, "gen/index")
+    node = SharedApi::Shared::Node
+    expect(node::User::Parent).to equal(node::Repo::Parent)
+    expect(node::User::Parent::Repo.name).to eq("SharedApi::Shared::Node::Repo::Parent::Repo")
+    expect(node::User::Owner).not_to equal(node::Repo::Owner) # selects its id too
+    expect(node::User::Owner::Owner).to equal(node::Repo::Owner::Owner)
+    expect(SharedApi::Shared::Other::Owner).not_to equal(SharedApi::Shared::Same::Owner)
+  end
+
   it "generates an operation that has the name of a fragment" do
     operations = "query F($id: ID!) { user(id: $id) { ...F } }\nfragment F on User { id }\n"
     config = project(@dir, { "f.graphql" => operations }, schema, "namespace" => "SameName")
@@ -574,13 +600,13 @@ RSpec.describe GraphqlRbs::Codegen do
 
     it "names every scalar without a coder once" do
       types = "scalar Time\nscalar Url\nscalar Json\ninput By { at: Time, till: Time }\n" \
-              "type Query { at(by: By): Time urls: [Url] json: Json }\n"
-      operations = { "a.graphql" => "query A($by: By) { at(by: $by) json }\n",
+              "type Page { json: Json }\ntype Query { at(by: By): Time urls: [Url] page: Page }\n"
+      operations = { "a.graphql" => "query A($by: By) { at(by: $by) page { json } }\n",
                      "b.graphql" => "query B { urls u: urls at }\n" }
       advice = "has no coder; add it under scalars: in the config"
       expect(error_for(operations, types).lines.map(&:chomp)).to eq(
         ["ops/a.graphql:1:9: custom scalar Time #{advice} (used in 2 more places)",
-         "ops/a.graphql:1:32: custom scalar Json #{advice}",
+         "ops/a.graphql:1:39: custom scalar Json #{advice}",
          "ops/b.graphql:1:11: custom scalar Url #{advice} (used in 1 more place)"]
       )
     end

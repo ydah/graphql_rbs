@@ -136,7 +136,13 @@ module GraphqlRbs
         [sig, definition.sub("block)", "&block)")]
       end
 
-      def child(node) = node.is_a?(IR::Union) ? union(node) : klass(node)
+      def child(node)
+        case node
+        when IR::Alias then ["#{short(node.const)} = #{node.node.const}"]
+        when IR::Union then union(node)
+        else klass(node)
+        end
+      end
 
       def klass(node)
         readers = node.fields.map do |f|

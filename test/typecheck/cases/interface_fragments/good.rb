@@ -10,6 +10,12 @@ class Profile
 
   #: (GitHubClient::Fragments::NamedThing named) -> String
   def self.name_of(named) = named.name || "?"
+
+  #: (GitHubClient::AccountsQuery::Accounts::User::Admin admin) -> String
+  def self.admin(admin) = "#{admin.login}/#{admin.best_friend&.login}"
+
+  #: (GitHubClient::AccountsQuery::Accounts::User::Recent::Repo node) -> String
+  def self.title(node) = node.title
 end
 
 user = { "__typename" => "User", "id" => "u1", "login" => "matz", "name" => "Matz", "handle" => "matz",
@@ -48,3 +54,16 @@ me = data.me
 raise "me" unless Profile.describe(me) == "Matz @matz + Koichi (ko1)" && me.best_friend&.login == "ko1"
 raise "pattern" unless me in { login: "matz", best_friend: { name: "Koichi" } }
 raise "variables" unless client.last_variables == { "id" => "u1", "ids" => %w[r1 x u1] }
+
+account = { "admin" => { "login" => "matz", "bestFriend" => { "login" => "ko1" } },
+            "recent" => [{ "__typename" => "Repo", "id" => "r1", "title" => "ruby" }] }
+accounts = GitHubClient::AccountsQuery::Data.from_h(
+  { "accounts" => [account.merge("__typename" => "Org", "members" => [{ "login" => "a" }]),
+                   account.merge("__typename" => "User", "login" => "b")] }
+).accounts
+titles = accounts.flat_map do |found|
+  raise "admin" unless Profile.admin(found.admin) == "matz/ko1"
+
+  found.recent.map { |node| node.is_a?(GitHubClient::AccountsQuery::Accounts::User::Recent::Repo) ? Profile.title(node) : "?" }
+end
+raise "titles" unless titles == %w[ruby ruby]

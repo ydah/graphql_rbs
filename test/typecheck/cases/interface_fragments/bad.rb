@@ -9,3 +9,5 @@ node.members if node.is_a?(GitHubClient::NodeQuery::Node::User)
 data.me.best_friend.name
 data.me.best_friend&.title
 GitHubClient::NodeQuery.execute(FakeClient.new({}), id: "1")
+account = GitHubClient::AccountsQuery.execute(FakeClient.new({})).data!.accounts.fetch(0)
+account.admin.name

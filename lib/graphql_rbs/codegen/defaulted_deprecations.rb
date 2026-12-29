@@ -14,8 +14,6 @@ module GraphqlRbs
           build.call(source)
         rescue ArgumentError
           schema = yield(reasons = {})
-          raise if reasons.empty?
-
           reasons.each { |names, reason| give_back(schema, names, reason) }
           schema
         end

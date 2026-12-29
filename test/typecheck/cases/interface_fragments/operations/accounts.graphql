@@ -1,0 +1,24 @@
+query AccountsQuery {
+  accounts {
+    admin {
+      login
+      bestFriend {
+        login
+      }
+    }
+    recent {
+      id
+      ... on Repo {
+        title
+      }
+    }
+    ... on User {
+      login
+    }
+    ... on Org {
+      members {
+        login
+      }
+    }
+  }
+}

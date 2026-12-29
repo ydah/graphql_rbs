@@ -3,6 +3,47 @@
 
 require "graphql_rbs/testing"
 
+GraphqlRbs::Testing.register("GitHubClient::AccountsQuery", {
+  "accounts" => [:list, [:union, {
+    "Org" => {
+      "admin" => {
+        "login" => [:value, "login"],
+        "bestFriend" => [:null, {
+          "login" => [:value, "login"],
+        }],
+      },
+      "recent" => [:list, [:union, {
+        "Repo" => {
+          "id" => [:value, "id"],
+          "title" => [:value, "title"],
+        },
+      }, {
+        "id" => [:value, "id"],
+      }]],
+      "members" => [:list, {
+        "login" => [:value, "login"],
+      }],
+    },
+    "User" => {
+      "admin" => {
+        "login" => [:value, "login"],
+        "bestFriend" => [:null, {
+          "login" => [:value, "login"],
+        }],
+      },
+      "recent" => [:list, [:union, {
+        "Repo" => {
+          "id" => [:value, "id"],
+          "title" => [:value, "title"],
+        },
+      }, {
+        "id" => [:value, "id"],
+      }]],
+      "login" => [:value, "login"],
+    },
+  }, nil]],
+})
+
 GraphqlRbs::Testing.register("GitHubClient::NodeQuery", {
   "node" => [:null, [:union, {
     "Org" => {

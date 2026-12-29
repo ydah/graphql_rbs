@@ -71,7 +71,14 @@ module GraphqlRbs
         "def self.execute: (#{params}) -> #{result}"
       end
 
-      def child(node) = node.is_a?(IR::Union) ? union(node) : klass(node)
+      def child(node)
+        case node
+        when IR::Alias
+          ["#{node.node.is_a?(IR::Union) ? "module" : "class"} #{short(node.const)} = #{node.node.const}"]
+        when IR::Union then union(node)
+        else klass(node)
+        end
+      end
 
       def klass(node)
         init = node.fields.map { |f| "#{f.name}: #{IR.rbs(f.type)}" }.join(", ")

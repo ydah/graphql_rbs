@@ -122,7 +122,13 @@ module GraphqlRbs
          *body([document, *op.children.map { |c| child(c) }, klass(op.data), result(op), execute(op)]), "end"]
       end
 
-      def child(node) = node.is_a?(IR::Union) ? union(node) : klass(node)
+      def child(node)
+        case node
+        when IR::Alias then ["#{short(node.const)} = #{node.node.const}"]
+        when IR::Union then union(node)
+        else klass(node)
+        end
+      end
 
       def klass(node)
         attrs = node.fields.map do |f|

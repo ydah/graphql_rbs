@@ -17,6 +17,14 @@ module Api
       # @abstract
       #: -> Integer?
       def size = super
+
+      # @abstract
+      #: -> bool
+      def open = super #: untyped
+
+      # @abstract
+      #: -> String?
+      def format = super #: untyped
     end
   end
 end

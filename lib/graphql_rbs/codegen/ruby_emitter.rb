@@ -105,7 +105,9 @@ module GraphqlRbs
 
       def fragment(node)
         methods = node.fields.map do |f|
-          [*f.doc, "# @abstract", "#: -> #{IR.rbs(f.type)}", "def #{f.name} = super#{" # steep:ignore" if f.override}"]
+          # Steep takes super for the reader of an included fragment, or for a method of Kernel.
+          note = Naming::KERNEL_METHODS.include?(f.name) ? " #: untyped" : (" # steep:ignore" if f.override)
+          [*f.doc, "# @abstract", "#: -> #{IR.rbs(f.type)}", "def #{f.name} = super#{note}"]
         end
         ["# @interface", "module #{short(node.const)}", *body([*includes(node), *node.children.map { |c| fragment(c) },
                                                                *methods]), "end"]
@@ -132,7 +134,7 @@ module GraphqlRbs
 
       def klass(node)
         attrs = node.fields.map do |f|
-          [*f.doc, *("# @override" if f.override), "#: #{IR.rbs(f.type)}", "attr_reader :#{f.name}"]
+          [*f.doc, *("# @#{Naming.override(f.name)}" if f.override), "#: #{IR.rbs(f.type)}", "attr_reader :#{f.name}"]
         end
         ["class #{short(node.const)} < GraphqlRbs::Object",
          *body([*includes(node), *node.children.map { |c| child(c) }, *attrs, constructor(node.fields), from_h(node)]),

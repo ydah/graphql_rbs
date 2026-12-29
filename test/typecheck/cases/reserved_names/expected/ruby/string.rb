@@ -16,6 +16,8 @@ module Api
         id
         name
         size
+        open
+        format
       }
     GRAPHQL
     OPERATION_NAME = "String" #: String
@@ -35,14 +37,24 @@ module Api
       #: Integer?
       attr_reader :size
 
+      # @override(allow_incompatible: true)
+      #: bool
+      attr_reader :open
+
+      # @override(allow_incompatible: true)
+      #: String?
+      attr_reader :format
+
       #: Array[Api::Types::Date_]
       attr_reader :seen
 
-      #: (id: String, name: String, size: Integer?, seen: Array[Api::Types::Date_]) -> void
-      def initialize(id:, name:, size:, seen:)
+      #: (id: String, name: String, size: Integer?, open: bool, format: String?, seen: Array[Api::Types::Date_]) -> void
+      def initialize(id:, name:, size:, open:, format:, seen:)
         @id = id
         @name = name
         @size = size
+        @open = open
+        @format = format
         @seen = seen
         freeze
       end
@@ -53,6 +65,8 @@ module Api
           id: GraphqlRbs.fetch(h, "id"),
           name: GraphqlRbs.fetch(h, "name"),
           size: h["size"],
+          open: GraphqlRbs.fetch(h, "open"),
+          format: h["format"],
           seen: GraphqlRbs.required(h, "seen") { |v| GraphqlRbs.list(v) { |e1| Api::Types::Date_.decode(GraphqlRbs.non_null(e1)) } },
         )
       end

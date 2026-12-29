@@ -15,6 +15,12 @@ module Api
 
       sig { abstract.returns(T.nilable(Integer)) }
       def size; end
+
+      sig { abstract.returns(T::Boolean) }
+      def open; end
+
+      sig { abstract.returns(T.nilable(String)) }
+      def format; end
     end
   end
 end

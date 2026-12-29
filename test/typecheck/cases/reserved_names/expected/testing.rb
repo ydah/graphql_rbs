@@ -8,6 +8,8 @@ GraphqlRbs::Testing.register("Api::String_", {
     "id" => [:value, "id"],
     "name" => [:value, "name"],
     "size" => [:null, [:value, 1]],
+    "open" => [:value, true],
+    "format" => [:null, [:value, "format"]],
     "seen" => [:list, [:value, "String"]],
   }],
 })

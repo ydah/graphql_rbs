@@ -18,11 +18,17 @@ module Api
       sig { override.returns(T.nilable(Integer)) }
       def size; end
 
+      sig { override(allow_incompatible: true).returns(T::Boolean) }
+      def open; end
+
+      sig { override(allow_incompatible: true).returns(T.nilable(String)) }
+      def format; end
+
       sig { returns(T::Array[Api::Types::Date_]) }
       def seen; end
 
-      sig { params(id: String, name: String, size: T.nilable(Integer), seen: T::Array[Api::Types::Date_]).void }
-      def initialize(id:, name:, size:, seen:); end
+      sig { params(id: String, name: String, size: T.nilable(Integer), open: T::Boolean, format: T.nilable(String), seen: T::Array[Api::Types::Date_]).void }
+      def initialize(id:, name:, size:, open:, format:, seen:); end
 
       sig { params(h: T::Hash[String, T.untyped]).returns(Api::String_::Item) }
       def self.from_h(h); end

@@ -6,6 +6,8 @@ module Api
       def id: () -> String
       def name: () -> String
       def size: () -> Integer?
+      def open: () -> bool
+      def format: () -> String?
     end
   end
 end

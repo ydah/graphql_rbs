@@ -413,6 +413,7 @@ v0.1 の実装（2026-12-20）で、次のとおり決めた。
 | 論点 | 決定 | 根拠 |
 |---|---|---|
 | fragment のモジュールの `.rbs` | `attr_reader` ではなく `def name: () -> T` で宣言する（§6.5 の記述を変更） | `attr_reader` はインスタンス変数も宣言する。fragment を含むクラスが同じ読み出しを狭い型で宣言すると、Steep 2.2.0 が「Instance variable cannot have different type with parents」を返した |
+| `open` や `format` など、`Kernel` のメソッドと同じ名前のフィールド | fragment のモジュールでは `def open = super #: untyped`、クラスでは `# @override(allow_incompatible: true)` とする | Steep は `super` を `Kernel#open` とみなし、Sorbet は `# @override` を `Kernel#open` の上書きとみなして、型が合わないと報告した |
 | fragment が含む別の fragment のフィールドを、狭い型で宣言し直す場合 | `# @override` を付けず、`def name = super # steep:ignore` とする | Sorbet 0.6.13798 は `@abstract` と `@override` の併用を拒否した。Steep は `super` の戻り値の型が狭くならないことを報告するので、その行だけ無視させる |
 | fragment のモジュールが表す範囲 | fragment の型のすべての具象型に当てはまるフィールドだけを宣言する。型の条件で絞ったフィールドや、`@include` か `@skip` を付けた fragment の展開は、モジュールに含めない | モジュールを含むクラスが、宣言したフィールドを必ず実装できるようにするため |
 | union と interface の具象型のクラス | 型の条件で選んだフィールドがある具象型だけに、クラスを作る。残りの具象型は 1 つの `Other` クラスにまとめる。どの具象型にも固有の選択がなければ、ただのクラスにする | GitHub の `Node` には数百の具象型がある。`Other` がある場合は、生成後に増えた型も `Other` で受け取る。ない場合は `UnknownTypename` を上げる |

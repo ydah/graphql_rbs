@@ -21,11 +21,21 @@ module GraphqlRbs
       ].freeze
       RUNTIME_METHODS = %w[to_h to_json as_json deconstruct_keys to_graphql initialize].freeze
       RESERVED_METHODS = (OBJECT_METHODS + KEYWORDS + RUNTIME_METHODS).to_set.freeze
+      # Private methods of Kernel, which a field may be named after. Sorbet takes an override for one of them, too.
+      KERNEL_METHODS = %w[
+        abort at_exit autoload binding caller caller_locations catch eval exec exit fail fork format gets
+        global_variables lambda load local_variables loop open p pp print printf proc putc puts raise rand readline
+        readlines require require_relative select set_trace_func sleep spawn sprintf srand syscall system test throw
+        trace_var trap untrace_var warn
+      ].to_set.freeze
       # The generated signatures refer to these by their short names, so no generated constant may shadow them.
       SIGNATURE_CONSTANTS = %w[String Integer Float Array Hash Time Date BigDecimal GraphqlRbs].freeze
       RESERVED_CONSTANTS = %w[Data Result Types Fragments].freeze
 
       TAKEN = "would hide a constant that the generated code uses"
+
+      # The annotation for Sorbet of a reader that implements the one of a fragment.
+      def self.override(name) = KERNEL_METHODS.include?(name) ? "override(allow_incompatible: true)" : "override"
 
       def initialize(config)
         @renames = []

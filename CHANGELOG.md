@@ -62,6 +62,7 @@
 
 ### Fixed
 
+- A field that a fragment selects can be named after a method of `Kernel`, such as `open`, `format` or `test`. Steep and Sorbet refused the generated code
 - `graphql-rbs` takes a schema that deprecates a non-null argument or input field with a default value, as the GraphQL specification allows. It stopped with "Required arguments cannot be deprecated"
 - `generate` accepts an input object with fields such as `partnerID` and `partnerId`, which have the same Ruby name. The second gets a `_` and a warning, as enum values do. An operation cannot rename an input field, so such an input could not be used at all
 - An operation can have the name of a fragment, as the GraphQL specification allows

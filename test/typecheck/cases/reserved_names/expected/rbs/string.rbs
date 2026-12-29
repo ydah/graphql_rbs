@@ -10,8 +10,10 @@ module Api
       attr_reader id: String
       attr_reader name: String
       attr_reader size: Integer?
+      attr_reader open: bool
+      attr_reader format: String?
       attr_reader seen: Array[Api::Types::Date_]
-      def initialize: (id: String, name: String, size: Integer?, seen: Array[Api::Types::Date_]) -> void
+      def initialize: (id: String, name: String, size: Integer?, open: bool, format: String?, seen: Array[Api::Types::Date_]) -> void
       def self.from_h: (Hash[String, untyped] h) -> Api::String_::Item
     end
 

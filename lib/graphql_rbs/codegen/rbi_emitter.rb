@@ -149,7 +149,7 @@ module GraphqlRbs
 
       def klass(node)
         readers = node.fields.map do |f|
-          [*f.doc, *reader(f.name, IR.rbs(f.type), modifier: ("override" if f.override))]
+          [*f.doc, *reader(f.name, IR.rbs(f.type), modifier: (Naming.override(f.name) if f.override))]
         end
         ["class #{short(node.const)} < GraphqlRbs::Object",
          *body([*includes(node), *node.children.map { |c| child(c) }, *readers, constructor(keywords(node.fields)),

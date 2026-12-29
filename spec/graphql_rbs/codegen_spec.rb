@@ -156,6 +156,62 @@ RSpec.describe GraphqlRbs::Codegen do
       .to match([1, "", include("Required arguments cannot be deprecated: Query.a.b")])
   end
 
+  it "declares in a fragment only the fields that every object of its type has" do
+    types = <<~GRAPHQL
+      interface Node { id: ID! }
+      interface Edge { cursor: String }
+      interface Page { edge: Edge }
+      type Sale implements Edge & Node { id: ID! cursor: String }
+      type Plain implements Edge { cursor: String }
+      type Sales implements Page { edge: Sale }
+      type Query { sales: Sales }
+    GRAPHQL
+    text = <<~GRAPHQL
+      query Q { sales { ...S edge { id } } }
+      fragment S on Sales { ...P edge { id } }
+      fragment P on Page { edge { cursor ... on Node { id } } }
+    GRAPHQL
+    expect(cli("generate", "-c", project(@dir, { "q.graphql" => text }, types))).to match([0, anything, ""])
+    modules = File.read(File.join(@dir, "gen/fragments.rb")).scan(/^ +module (\w+)|^ +def (\w+)/).flatten.compact
+    expect(modules).to eq(%w[Fragments P Edge cursor edge S Edge id edge])
+  end
+
+  it "reads a field by the narrowest of the types that it is selected on" do
+    types = <<~GRAPHQL
+      interface Named { name: String }
+      interface Rack { top: Named tops: [Named] }
+      type User implements Named { name: String! login: String! }
+      type Tag implements Named { name: String }
+      type OnlyRack implements Rack { top: User tops: [User] }
+      type Query { rack: Rack! }
+    GRAPHQL
+    text = "query Q { rack { top { name } tops { name } ... on OnlyRack { top { login } tops { login } } } }\n"
+    expect(cli("generate", "-c", project(@dir, { "q.graphql" => text }, types)).first).to eq(0)
+    expect(File.read(File.join(@dir, "sig/gen/q.rbs")))
+      .to include("attr_reader name: String\n", "attr_reader top: Api::Q::Rack::Top?",
+                  "attr_reader tops: Array[Api::Q::Rack::Tops?]?\n")
+  end
+
+  it "takes the first of the narrowest definitions of a field" do
+    types = GraphqlRbs::Codegen::SchemaTypes.new(GraphQL::Schema.from_definition(<<~GRAPHQL))
+      interface Any { x: Int }
+      type One implements Any { x: Int }
+      type Two implements Any { x: Int }
+      type A { leaf: Int  object: Any  list: [Any]    deep: [Any!] }
+      type B { leaf: Int! object: One  list: [One]    deep: [One]  }
+      type C { leaf: Int  object: One! list: [Any!]!  deep: [Any!] }
+      type Query { a: A b: B c: C }
+    GRAPHQL
+    narrowest = lambda do |field, *names|
+      types.narrowest_field(field, names.map { |name| types.type(name) }).owner.graphql_name
+    end
+    expect(%w[leaf object list deep].map { |field| [narrowest.call(field, "A", "B"), narrowest.call(field, "B", "A")] })
+      .to eq([%w[B B], %w[B B], %w[B B], %w[A B]])
+    expect(%w[leaf object list deep].map { |field| [narrowest.call(field, "A", "C"), narrowest.call(field, "C", "A")] })
+      .to eq([%w[A C], %w[C C], %w[C C], %w[A C]])
+    expect(narrowest.call("list", "Query", "A")).to eq("A")
+  end
+
   it "writes one class for a selection that several types of an interface share" do
     nodes = <<~GRAPHQL
       interface Node { id: ID! owner: User! parent: Node }
@@ -658,10 +714,20 @@ RSpec.describe GraphqlRbs::Codegen do
 
     it "rejects two response keys that map to the same Ruby name" do
       message = error_for({ "q.graphql" => "query Q { user(id: 1) { fooBar foo_bar } }\n" }, schema)
-      expect(message).to eq("Api::Q::User: fooBar and foo_bar have the Ruby name foo_bar; give one of them an alias")
+      expect(message)
+        .to eq("ops/q.graphql:1:32: fooBar and foo_bar have the Ruby name foo_bar; give one of them an alias")
       operations = { "q.graphql" => query, "f.graphql" => "fragment F on User { fooBar foo_bar }\n" }
       expect(error_for(operations, schema))
-        .to eq("Api::Fragments::F: fooBar and foo_bar have the Ruby name foo_bar; give one of them an alias")
+        .to eq("ops/f.graphql:1:29: fooBar and foo_bar have the Ruby name foo_bar; give one of them an alias")
+    end
+
+    it "lists all the names that clash, and each place once" do
+      operations = {
+        "f.graphql" => "fragment F on User { fooBar foo_bar }\n",
+        "q.graphql" => "query Q { user(id: 1) { ...F id Id: name } }\nquery index { user(id: 1) { ...F } }\n"
+      }
+      expect(error_for(operations, schema).lines.map { |line| line[/\A\S+: |\A\w+ \(/] })
+        .to eq(["ops/f.graphql:1:29: ", "ops/q.graphql:1:33: ", "index ("])
     end
 
     it "rejects fragments and types whose names differ only in the first letter's case" do
@@ -687,7 +753,7 @@ RSpec.describe GraphqlRbs::Codegen do
     it "rejects two variables that map to the same Ruby name" do
       sdl = "type Query { x(a: Int, b: Int): Int }\n"
       expect(error_for({ "q.graphql" => "query Q($aB: Int, $a_b: Int) { x(a: $aB, b: $a_b) }\n" }, sdl))
-        .to eq("Api::Q.execute: aB and a_b have the Ruby name a_b; rename one of the variables")
+        .to eq("ops/q.graphql:1:19: aB and a_b have the Ruby name a_b; rename one of the variables")
     end
 
     it "says which file is missing or cannot be read" do

@@ -1,0 +1,21 @@
+query RackQuery($x: Boolean!) {
+  rack {
+    ...RackParts
+    ... on OnlyRack {
+      top {
+        login
+        ... @include(if: $x) {
+          id
+        }
+      }
+    }
+  }
+}
+
+fragment RackParts on OnlyRack {
+  top {
+    ... {
+      name
+    }
+  }
+}

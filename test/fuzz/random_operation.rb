@@ -81,11 +81,18 @@ class RandomOperation
     fields = @interfaces.to_h { |name| [name, fields_of(NAMES, 3).transform_keys { |field| "#{field}#{name}" }] }
     @objects.each do |object|
       inherited = @implements[object].map { |interface| fields[interface] }.reduce({}, :merge)
-      # An object may promise more than its interface.
-      inherited = inherited.transform_values { |type| type.end_with?("!") || chance(0.6) ? type : "#{type}!" }
+      inherited = inherited.transform_values { |type| narrow(type) }
       fields[object] = fields_of(NAMES, 4).merge(inherited)
     end
     fields.merge("Query" => NAMES.first(4).to_h { |name| [name, wrap(pick(composites))] })
+  end
+
+  # An object may promise more than its interface.
+  def narrow(type)
+    type = "#{type}!" unless type.end_with?("!") || chance(0.6)
+    return type if chance(0.5)
+
+    type.sub(/\w+/) { |name| (@interfaces + @unions).include?(name) ? pick(possible(name)) : name }
   end
 
   # Every field of the @oneOf input is nullable, and id ends the nesting.

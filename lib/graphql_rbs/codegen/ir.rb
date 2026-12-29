@@ -99,20 +99,18 @@ module GraphqlRbs
         nil
       end
 
-      def self.check_operation_names(operations)
+      def self.operation_name_errors(operations)
         clashes = operations.group_by(&:file).select { |f, all| all[1] || %w[types fragments index].include?(f) }
-        errors = clashes.map do |file, group|
+        clashes.map do |file, group|
           names = group.map { |operation| "#{operation.name} (#{operation.source})" }.join(" and ")
           "#{names} would be written to #{file}.rb#{", which the generator uses" if group.one?}"
         end
-        raise Error, errors.join("\n") if errors.any?
       end
 
       # Names that differ only in the case of their first letter would define one class twice.
-      def self.check_constants(nodes)
+      def self.constant_errors(nodes)
         clashes = nodes.map(&:const).tally.select { |_, n| n > 1 }.keys
-        errors = clashes.map { |clash| "#{clash}: more than one type or fragment maps to this name" }
-        raise Error, errors.join("\n") if errors.any?
+        clashes.map { |clash| "#{clash}: more than one type or fragment maps to this name" }
       end
 
       # A selection seen while merging a selection set. ctx is the fragment module that declares the field (nil when
@@ -125,34 +123,42 @@ module GraphqlRbs
         # True when the response can have this key without this selection's own fields, because of the other selection.
         def absent_from?(other) = !other.node.equal?(node) && (conditions - other.conditions).any?
       end
-      Merged = Data.define(:fields, :includes)
+      Merged = Data.define(:fields, :includes) do
+        # The same for two types that get the same class.
+        def signature
+          [includes, fields.transform_values { |all| all.map { |c| [c.node.object_id, c.ctx, c.conditions] } }]
+        end
+      end
 
       class Builder
         Nodes = GraphQL::Language::Nodes
         BUILTIN = { "String" => "String", "ID" => "String", "Int" => "Integer", "Boolean" => "bool" }.freeze
 
         def initialize(schema, document, config, naming)
-          @schema = schema
+          @schema = SchemaTypes.new(schema)
           @config = config
           @naming = naming
           @fragments = document.definitions.grep(Nodes::FragmentDefinition).to_h { |f| [f.name, f] }
           @operations = document.definitions.grep(Nodes::OperationDefinition)
           @types = {}
-          @possible = {}
+          @errors = [] # of which the user wants to see all at once
         end
 
         def program(transformed)
           fragments, operations = transformed.definitions.partition { |d| d.is_a?(Nodes::FragmentDefinition) }
           printed = fragments.to_h { |d| [d.name, d] }
           operations = @operations.zip(operations).map { |op, node| operation(op, node, printed) }.sort_by(&:file)
-          IR.check_operation_names(operations)
           fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
-          IR.check_constants(@types.values + fragments)
+          refuse(@errors.uniq + IR.operation_name_errors(operations) + IR.constant_errors(@types.values + fragments))
           Program.new(types: @types.values.sort_by(&:const), operations:,
                       fragments: IR.keep_narrowing_overrides(IR.dependency_order(fragments)))
         end
 
         private
+
+        def refuse(errors)
+          raise Error, errors.join("\n") if errors.any?
+        end
 
         def namespace = @config.namespace
 
@@ -163,8 +169,8 @@ module GraphqlRbs
         def operation(op, node, printed)
           @selected = {}
           const = const_in(namespace, op.name)
-          root = @schema.root_type_for_operation(op.operation_type)
-          data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], applies_to(root)))
+          root = @schema.root(op.operation_type)
+          data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], @schema.applies_to(root)))
           used = used_fragments(op.selections).sort
           text = Nodes::Document.new(definitions: [node, *used.map { |n| printed.fetch(n) }])
           Operation.new(const:, name: op.name, type: op.operation_type || "query",
@@ -193,7 +199,7 @@ module GraphqlRbs
             Argument.new(key: v.name, name: @naming.variable_name(v.name, "#{const}.execute"), type:,
                          optional: type.is_a?(Nullable) || !v.default_value.nil?)
           end
-          @naming.unique!(args, "#{const}.execute", "rename one of the variables")
+          check_names(args, op.variables, "rename one of the variables")
           required_first(args)
         end
 
@@ -202,9 +208,9 @@ module GraphqlRbs
 
         def fragment(definition)
           const = fragment_const(definition.name)
-          type = @schema.get_type(definition.type.name)
+          type = @schema.type(definition.type.name)
           fragment_module(const, type, merge([[definition.selections, Ctx.new(const, type), [], type]],
-                                             covering(type)))
+                                             @schema.covering(type)))
         end
 
         def merge(groups, applies)
@@ -224,14 +230,14 @@ module GraphqlRbs
             when Nodes::Field
               (fields[node.alias || node.name] ||= []) << Contribution.new(node, ctx, conditions, parent)
             when Nodes::InlineFragment
-              type = node.type ? @schema.get_type(node.type.name) : parent
-              next unless applies.call(type)
+              type = node.type ? @schema.type(node.type.name) : parent
+              next unless node.type.nil? || applies.call(type)
 
-              inner = ctx && covers?(type, ctx.type) ? ctx : nil
+              inner = ctx && (node.type.nil? || @schema.covers?(type, ctx.type)) ? ctx : nil
               walk(node.selections, applies, inner, conditions, type, fields, includes)
             when Nodes::FragmentSpread
               definition = @fragments.fetch(node.name)
-              type = @schema.get_type(definition.type.name)
+              type = @schema.type(definition.type.name)
               next unless applies.call(type)
 
               # A conditional spread may be absent, so the class cannot promise the fragment's interface.
@@ -248,7 +254,7 @@ module GraphqlRbs
             field = field(key, contributions, type, scope, "#{const}##{key}") { |node| children << node }
             field.with(override: contributions.any?(&:ctx))
           end
-          @naming.unique!(fields, const, "give one of them an alias")
+          check_names(fields, merged.fields.each_value.map { |all| all.first.node }, "give one of them an alias")
           Klass.new(const:, fields:, includes: merged.includes, children:)
         end
 
@@ -262,14 +268,13 @@ module GraphqlRbs
             # Re-declaring a reader an included fragment declares narrows its type; Steep cannot type `super` there.
             field.with(override: contributions.any? { |c| c.ctx && c.ctx.const != const })
           end
-          @naming.unique!(fields, const, "give one of them an alias")
+          check_names(fields, own.each_value.map { |all| all.first.node }, "give one of them an alias")
           FragmentModule.new(const:, fields:, includes: merged.includes - [const], children:)
         end
 
         def field(key, contributions, owner, scope, where, module_children: false) # rubocop:disable Metrics/ParameterLists
-          # The owner's own definition can be narrower than the interface's the field was selected through.
           name = contributions.first.node.name
-          definition = @schema.get_field(owner, name) || @schema.get_field(contributions.first.parent, name)
+          definition = @schema.narrowest_field(name, [owner, *contributions.map(&:parent)])
           unwrapped = definition.type.unwrap
           leaf = if unwrapped.kind.composite?
                    child = composite("#{scope}::#{@naming.class_name(key, where)}", unwrapped, key, contributions,
@@ -287,18 +292,27 @@ module GraphqlRbs
 
         def composite(const, type, key, contributions, module_children)
           groups = contributions.map do |c|
-            child_ctx = c.ctx && Ctx.new("#{c.ctx.const}::#{@naming.class_name(key, const)}", type)
             others = contributions.select { |other| c.absent_from?(other) }
             verify_fragment_holds!(c, others, key)
-            [c.node.selections, child_ctx, others.empty? ? [] : c.conditions, type]
+            parent = @schema.narrowest_field(c.node.name, [c.parent]).type.unwrap
+            [c.node.selections, child_ctx(c.ctx, contributions, key, const), others.empty? ? [] : c.conditions, parent]
           end
-          return fragment_module(const, type, merge(groups, covering(type))) if module_children
+          return fragment_module(const, type, merge(groups, @schema.covering(type))) if module_children
 
           shared(const, type, groups) do
             next union(const, type, groups) if type.kind.abstract?
 
-            klass(const, const, type, merge(groups, applies_to(type)))
+            klass(const, const, type, merge(groups, @schema.applies_to(type)))
           end
+        end
+
+        # The module is for the type that the field has in the fragment, which can be wider than the type here.
+        def child_ctx(ctx, contributions, key, where)
+          return unless ctx
+
+          declared = contributions.select { |c| c.ctx == ctx }
+          field = @schema.narrowest_field(declared.first.node.name, [ctx.type, *declared.map(&:parent)])
+          Ctx.new("#{ctx.const}::#{@naming.class_name(key, where)}", field.type.unwrap)
         end
 
         # A selection on an interface or in a fragment is there again in the class of every type that it applies to.
@@ -314,36 +328,35 @@ module GraphqlRbs
         def verify_fragment_holds!(contribution, others, key)
           return if contribution.ctx.nil? || others.all? { |other| other.ctx == contribution.ctx }
 
-          node = contribution.node
-          raise Error, "#{node.filename}:#{node.line}:#{node.col}: #{key} is under @include or @skip in a fragment " \
-                       "and is also selected outside it, so the object may lack the fragment's fields; " \
-                       "put the directive on the fragment spread or use another alias"
+          @errors << "#{position(contribution.node)}: #{key} is under @include or @skip in a fragment " \
+                     "and is also selected outside it, so the object may lack the fragment's fields; " \
+                     "put the directive on the fragment spread or use another alias"
         end
 
+        # The nodes are those that the members come from, in the same order.
+        def check_names(members, nodes, advice)
+          members.zip(nodes).group_by { |member, _| member.name }.each do |name, clash|
+            next if clash.one?
+
+            @errors << "#{position(clash.last.last)}: #{clash.map { |member, _| member.key }.join(" and ")} have the " \
+                       "Ruby name #{name}; #{advice}"
+          end
+        end
+
+        def position(node) = "#{node.filename}:#{node.line}:#{node.col}"
+
         def union(const, type, groups)
-          common = merge(groups, covering(type))
-          specific, generic = possible(type).map { |t| [t, merge(groups, applies_to(t))] }
-                                            .partition { |_, merged| signature(merged) != signature(common) }
+          common = merge(groups, @schema.covering(type))
+          specific, generic = @schema.possible(type).map { |t| [t, merge(groups, @schema.applies_to(t))] }
+                                     .partition { |_, merged| merged.signature != common.signature }
           return klass(const, const, type, common) if specific.empty?
 
           variants = specific.map do |t, merged|
             name = @naming.class_name(t.graphql_name, const, ["Other"])
             [t.graphql_name, klass("#{const}::#{name}", "#{const}::#{name}", t, merged)]
           end
-          Union.new(const:, variants:, fallback: if generic.empty?
-                                                   nil
-                                                 else
-                                                   klass("#{const}::Other", "#{const}::Other", type,
-                                                         common)
-                                                 end)
-        end
-
-        def signature(merged)
-          [merged.includes, merged.fields.transform_values do |cs|
-            cs.map do |c|
-              [c.node.object_id, c.ctx, c.conditions]
-            end
-          end]
+          other = "#{const}::Other"
+          Union.new(const:, variants:, fallback: (klass(other, other, type, common) if generic.any?))
         end
 
         def composite_leaf(node)
@@ -358,7 +371,7 @@ module GraphqlRbs
         end
 
         def typename_leaf(owner)
-          Named.new(kind: :typename, const: nil, rbs: "String", name: possible(owner).map(&:graphql_name).min)
+          Named.new(kind: :typename, const: nil, rbs: "String", name: @schema.possible(owner).map(&:graphql_name).min)
         end
 
         def scalar_leaf(type)
@@ -388,7 +401,7 @@ module GraphqlRbs
         def wrap_input_non_null(node)
           return List.new(input_type(node.of_type)) if node.is_a?(Nodes::ListType)
 
-          input_leaf(@schema.get_type(node.name))
+          input_leaf(@schema.type(node.name))
         end
 
         def input_leaf(type)
@@ -424,15 +437,6 @@ module GraphqlRbs
           end
           const
         end
-
-        def possible(type) = @possible[type.graphql_name] ||= @schema.possible_types(type).sort_by(&:graphql_name)
-
-        # True when every object that can be `parent` is also a `type`, so a selection on `type` always applies.
-        def covers?(type, parent) = (possible(parent) - possible(type)).empty?
-
-        def covering(parent) = ->(type) { covers?(type, parent) }
-
-        def applies_to(object_type) = ->(type) { possible(type).include?(object_type) }
       end
     end
   end

@@ -5,10 +5,56 @@
 module GitHubClient
   module Fragments
     # @interface
+    module HolderParts
+      # @interface
+      module Held
+        # @abstract
+        #: -> String?
+        def name = super
+      end
+
+      # @abstract
+      #: -> GitHubClient::Fragments::HolderParts::Held?
+      def held = super
+    end
+
+    # @interface
+    module DeskParts
+      include GitHubClient::Fragments::HolderParts
+
+      # @interface
+      module Held
+        include GitHubClient::Fragments::HolderParts::Held
+
+        # @abstract
+        #: -> String
+        def id = super
+      end
+
+      # @abstract
+      #: -> GitHubClient::Fragments::DeskParts::Held?
+      def held = super # steep:ignore
+    end
+
+    # @interface
     module NamedThing
       # @abstract
       #: -> String?
       def name = super
+    end
+
+    # @interface
+    module RackParts
+      # @interface
+      module Top
+        # @abstract
+        #: -> String
+        def name = super
+      end
+
+      # @abstract
+      #: -> GitHubClient::Fragments::RackParts::Top?
+      def top = super
     end
 
     # @interface

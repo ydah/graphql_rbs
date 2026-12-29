@@ -34,7 +34,33 @@ type Repo implements Node {
   owner: Named!
 }
 
+interface Holder {
+  held: Named
+}
+
+type Desk implements Holder {
+  held: User
+}
+
+type Shelf implements Holder {
+  held: Tag
+}
+
+type Tag implements Named {
+  name: String
+}
+
+interface Rack {
+  top: Named
+}
+
+type OnlyRack implements Rack {
+  top: User
+}
+
 type Query {
+  desk: Desk!
+  rack: Rack!
   node(id: ID!): Node
   nodes(ids: [ID!]!): [Node]!
   viewer: User!

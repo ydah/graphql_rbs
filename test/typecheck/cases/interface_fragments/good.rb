@@ -67,3 +67,10 @@ titles = accounts.flat_map do |found|
   found.recent.map { |node| node.is_a?(GitHubClient::AccountsQuery::Accounts::User::Recent::Repo) ? Profile.title(node) : "?" }
 end
 raise "titles" unless titles == %w[ruby ruby]
+
+held = { "id" => "1", "name" => "n", "login" => "l" }
+held = GitHubClient::DeskQuery::Data.from_h({ "desk" => { "held" => held } }).desk.held
+raise "held" unless held && [held.id, held.name, held.login].join == "1nl"
+
+top = GitHubClient::RackQuery::Data.from_h({ "rack" => { "top" => { "name" => "n", "login" => "l" } } }).rack.top
+raise "top" unless top && [top.name, top.login, top.id].inspect == '["n", "l", nil]'

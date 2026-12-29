@@ -44,6 +44,16 @@ GraphqlRbs::Testing.register("GitHubClient::AccountsQuery", {
   }, nil]],
 })
 
+GraphqlRbs::Testing.register("GitHubClient::DeskQuery", {
+  "desk" => {
+    "held" => [:null, {
+      "name" => [:value, "name"],
+      "id" => [:value, "id"],
+      "login" => [:value, "login"],
+    }],
+  },
+})
+
 GraphqlRbs::Testing.register("GitHubClient::NodeQuery", {
   "node" => [:null, [:union, {
     "Org" => {
@@ -88,5 +98,15 @@ GraphqlRbs::Testing.register("GitHubClient::NodeQuery", {
       "name" => [:value, "name"],
     }],
     "name" => [:value, "name"],
+  },
+})
+
+GraphqlRbs::Testing.register("GitHubClient::RackQuery", {
+  "rack" => {
+    "top" => [:null, {
+      "name" => [:value, "name"],
+      "login" => [:value, "login"],
+      "id" => [:null, [:value, "id"]],
+    }],
   },
 })

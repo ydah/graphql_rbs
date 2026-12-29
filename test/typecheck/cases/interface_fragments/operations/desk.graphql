@@ -1,0 +1,24 @@
+query DeskQuery {
+  desk {
+    ...DeskParts
+    held {
+      login
+    }
+  }
+}
+
+fragment DeskParts on Desk {
+  ...HolderParts
+  held {
+    id
+  }
+}
+
+fragment HolderParts on Holder {
+  held {
+    name
+    ... on Node {
+      id
+    }
+  }
+}

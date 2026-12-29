@@ -98,11 +98,6 @@ module GraphqlRbs
         distinct(keys.to_h { |key| [key, method_name(key, "#{where}##{key}")] }, where, "field")
       end
 
-      def unique!(members, where, advice)
-        name, clash = members.group_by(&:name).find { |_, all| all[1] }
-        raise Error, "#{where}: #{clash.map(&:key).join(" and ")} have the Ruby name #{name}; #{advice}" if name
-      end
-
       private
 
       # Unlike a selected field, an enum value or an input field cannot get an alias in the operation. So of those with

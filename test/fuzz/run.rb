@@ -3,9 +3,11 @@
 # Generates a client for random schemas and operations, and checks it against graphql-ruby:
 # - every value of a response comes back from the generated reader and has the type its RBS declares
 # - the variables sent are the ones given, and graphql-ruby accepts them
+# - Sorbet accepts the code
 # SEEDS=1..200 chooses the schemas. A failing one is kept in tmp/fuzz/<seed>.
 require "fileutils"
 require "json"
+require "open3"
 require "rbs"
 require "rbs/test"
 require "stringio"
@@ -22,6 +24,8 @@ end
 
 class FuzzCase
   ROOT = File.expand_path("../..", __dir__)
+  TMP = File.join(ROOT, "tmp/fuzz")
+  SORBET = File.join(Gem::Specification.find_by_name("sorbet-static").full_gem_path, "libexec", "sorbet")
   class Refused < StandardError; end
 
   # Sends the operation to graphql-ruby, which resolves every field at random.
@@ -52,7 +56,7 @@ class FuzzCase
   def initialize(seed)
     @seed = seed
     @operation = RandomOperation.new(Random.new(seed))
-    @dir = File.join(ROOT, "tmp/fuzz", seed.to_s)
+    @dir = File.join(TMP, seed.to_s)
     @namespace = "Fuzz#{seed}"
   end
 
@@ -62,7 +66,28 @@ class FuzzCase
     @types = type_checker
     client = Client.new(@operation.executable_schema)
     8.times { check(client) }
-    FileUtils.rm_rf(@dir)
+  end
+
+  # The namespaces differ, so that Sorbet can check all the clients at once. Returns the seeds of those it refuses.
+  def self.refused_by_sorbet(seeds)
+    files = File.join(TMP, "files.txt")
+    coder = File.join(TMP, "pair_coder.rb")
+    File.write(coder, <<~RUBY)
+      # typed: true
+      module PairCoder
+        def self.encode(value) = value
+        def self.decode(raw) = raw
+      end
+    RUBY
+    clients = seeds.flat_map { |seed| Dir["#{TMP}/#{seed}/ruby/*.rb"] }
+    File.write(files, [coder, File.join(ROOT, "rbi/graphql_rbs.rbi"), *clients].join("\n"))
+    options = %w[--parser=prism --enable-experimental-rbs-comments --no-config]
+    out, status = Open3.capture2e(SORBET, *options, "@#{files}")
+    return [] if status.success?
+
+    puts out
+    refused = out.scan(%r{^\S*fuzz/(\d+)/\S+: }).flatten.map { |seed| Integer(seed) }.uniq
+    refused.empty? ? seeds : refused
   end
 
   private
@@ -148,9 +173,10 @@ end
 
 first, last = ENV.fetch("SEEDS", "1..200").split("..").map { |seed| Integer(seed) }
 counts = Hash.new(0)
+passed = []
 (first..(last || first)).each do |seed|
   FuzzCase.new(seed).run
-  counts[:passed] += 1
+  passed << seed
 rescue FuzzCase::Refused => e
   # The generator may refuse an operation only for these reasons.
   raise "seed #{seed}: #{e.message}" unless e.message.match?(/conflict|is under @include or @skip/)
@@ -160,5 +186,9 @@ rescue StandardError, ScriptError => e
   counts[:failed] += 1
   puts "seed #{seed}: #{e.class}: #{e.message.lines.first}"
 end
+refused = FuzzCase.refused_by_sorbet(passed)
+counts[:failed] += refused.size
+counts[:passed] = passed.size - refused.size
+(passed - refused).each { |seed| FileUtils.rm_rf(File.join(FuzzCase::TMP, seed.to_s)) }
 puts "#{counts[:passed]} passed, #{counts[:refused]} refused, #{counts[:failed]} failed"
 exit 1 if counts[:failed].positive? || counts[:passed].zero?

@@ -4,4 +4,6 @@
 require "graphql_rbs"
 require_relative "fragments"
 require_relative "accounts_query"
+require_relative "desk_query"
 require_relative "node_query"
+require_relative "rack_query"

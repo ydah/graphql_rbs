@@ -3,12 +3,64 @@
 
 module GitHubClient
   module Fragments
+    module HolderParts
+      extend T::Helpers
+      interface!
+
+      module Held
+        extend T::Helpers
+        interface!
+
+        sig { abstract.returns(T.nilable(String)) }
+        def name; end
+      end
+
+      sig { abstract.returns(T.nilable(GitHubClient::Fragments::HolderParts::Held)) }
+      def held; end
+    end
+
+    module DeskParts
+      extend T::Helpers
+      interface!
+
+      include GitHubClient::Fragments::HolderParts
+
+      module Held
+        extend T::Helpers
+        interface!
+
+        include GitHubClient::Fragments::HolderParts::Held
+
+        sig { abstract.returns(String) }
+        def id; end
+      end
+
+      sig { abstract.returns(T.nilable(GitHubClient::Fragments::DeskParts::Held)) }
+      def held; end
+    end
+
     module NamedThing
       extend T::Helpers
       interface!
 
       sig { abstract.returns(T.nilable(String)) }
       def name; end
+    end
+
+    module RackParts
+      extend T::Helpers
+      interface!
+
+      module Top
+        extend T::Helpers
+        interface!
+
+        sig { abstract.returns(String) }
+        def name; end
+      end
+
+      sig { abstract.returns(T.nilable(GitHubClient::Fragments::RackParts::Top)) }
+      def top; end
     end
 
     module UserBasics

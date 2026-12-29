@@ -2,8 +2,34 @@
 
 module GitHubClient
   module Fragments
+    module HolderParts
+      module Held
+        def name: () -> String?
+      end
+
+      def held: () -> GitHubClient::Fragments::HolderParts::Held?
+    end
+
+    module DeskParts
+      module Held
+        include GitHubClient::Fragments::HolderParts::Held
+        def id: () -> String
+      end
+
+      include GitHubClient::Fragments::HolderParts
+      def held: () -> GitHubClient::Fragments::DeskParts::Held?
+    end
+
     module NamedThing
       def name: () -> String?
+    end
+
+    module RackParts
+      module Top
+        def name: () -> String
+      end
+
+      def top: () -> GitHubClient::Fragments::RackParts::Top?
     end
 
     module UserBasics

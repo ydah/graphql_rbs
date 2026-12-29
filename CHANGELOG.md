@@ -37,6 +37,7 @@
 
 - The classes for the types of a union or an interface are written in the order of their names, so that a schema whose types come in another order gives the same files
 - A fragment that no operation uses gives a warning. It stopped `generate`, also while `--watch` waited for the operation to be written
+- `generate` names a scalar without a coder once, with the number of its other uses. It wrote a line for every use, which can be a thousand in a large project
 - `generate` says what to write when `documents` names a directory, all operations that would be written to one file, and the syntax errors of all documents
 - `GraphqlRbs::HTTP`, `GraphqlRbs::Faraday` and `GraphqlRbs::WebSocket` raise `GraphqlRbs::ConnectionError` when the network fails, with the original error as its `cause`. They raised that error itself, which could be any of nine classes without a common parent
 - The message of `GraphqlRbs::HTTPError` shows the text of an HTML error page. It showed the first tags, which are the same on every page
@@ -57,6 +58,8 @@
 
 ### Fixed
 
+- `graphql-rbs` takes a schema that deprecates a non-null argument or input field with a default value, as the GraphQL specification allows. It stopped with "Required arguments cannot be deprecated"
+- An operation can have the name of a fragment, as the GraphQL specification allows
 - `documents` and `output` in the config take absolute paths, as `schema` does. `generate` found no documents, and wrote to a directory inside the project
 - `GraphqlRbs::Scalars::ISO8601Time` sends the fraction of a second. A time such as `12:00:00.123Z` came from the server and went back to it as `12:00:00Z`
 - `GraphqlRbs::HTTP` and `schema fetch` authenticate with the user and password of a URL such as `https://user:password@example.com/graphql`. They ignored them, and `GraphqlRbs::WebSocket` sent an escaped character such as `%40` as it is. The errors of `schema fetch` no longer show the password

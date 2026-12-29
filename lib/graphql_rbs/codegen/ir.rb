@@ -140,8 +140,9 @@ module GraphqlRbs
         end
 
         def program(transformed)
-          printed = transformed.definitions.to_h { |d| [d.name, d] }
-          operations = @operations.map { |op| operation(op, printed) }.sort_by(&:file)
+          fragments, operations = transformed.definitions.partition { |d| d.is_a?(Nodes::FragmentDefinition) }
+          printed = fragments.to_h { |d| [d.name, d] }
+          operations = @operations.zip(operations).map { |op, node| operation(op, node, printed) }.sort_by(&:file)
           IR.check_operation_names(operations)
           fragments = @fragments.values.sort_by(&:name).map { |f| fragment(f) }
           IR.check_constants(@types.values + fragments)
@@ -159,12 +160,12 @@ module GraphqlRbs
 
         def const_in(scope, name) = "#{scope}::#{@naming.type_name(name, scope)}"
 
-        def operation(op, printed)
+        def operation(op, node, printed)
           const = const_in(namespace, op.name)
           root = @schema.root_type_for_operation(op.operation_type)
           data = klass("#{const}::Data", const, root, merge([[op.selections, nil, [], root]], applies_to(root)))
           used = used_fragments(op.selections).sort
-          text = Nodes::Document.new(definitions: [printed.fetch(op.name), *used.map { |n| printed.fetch(n) }])
+          text = Nodes::Document.new(definitions: [node, *used.map { |n| printed.fetch(n) }])
           Operation.new(const:, name: op.name, type: op.operation_type || "query",
                         file: @naming.snake(op.name), source: op.filename,
                         document: "#{text.to_query_string.chomp}\n", variables: variables(op, const),

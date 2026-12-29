@@ -125,6 +125,46 @@ RSpec.describe GraphqlRbs::Codegen do
     expect(cli("check", "-c", config)).to eq([0, "", warnings])
   end
 
+  it "takes a schema that deprecates a non-null argument with a default value" do
+    old = <<~GRAPHQL
+      directive @tag(name: String! = "a" @deprecated(reason: "No tags."), other: Int! = 1) on FIELD
+      input By { size: Int! = 1 @deprecated, name: String! = "a" }
+      type Query { list(first: Int! = 1 @deprecated(reason: "Use by."), last: Int! = 2, by: By): Int }
+    GRAPHQL
+    operation = { "q.graphql" => "query Q { list(first: 2, by: { size: 2, name: \"b\" }) @tag(name: \"b\") }\n" }
+    warnings = <<~TEXT
+      warning: ops/q.graphql:1:16: Query.list(first:) is deprecated: Use by.
+      warning: ops/q.graphql:1:32: By.size is deprecated: No longer supported
+    TEXT
+    config = project(@dir, operation, old)
+    expect(cli("generate", "-c", config)).to eq([0, "", warnings])
+
+    loaded = GraphqlRbs::Codegen::SchemaLoader.load(File.join(@dir, "schema.graphql"))
+    expect(loaded.directives.fetch("tag").arguments.transform_values(&:deprecation_reason))
+      .to eq({ "name" => "No tags.", "other" => nil })
+    introspection = loaded.as_json(include_deprecated_args: true)
+    config = project(@dir, operation, old, "schema" => "schema.json")
+    File.write(File.join(@dir, "schema.json"), JSON.generate(introspection))
+    expect(cli("check", "-c", config)).to eq([0, "", warnings])
+    loaded = GraphqlRbs::Codegen::SchemaLoader.load(File.join(@dir, "schema.json"))
+    expect(loaded.as_json(include_deprecated_args: true)).to eq(introspection)
+  end
+
+  it "refuses a schema that deprecates a required argument" do
+    old = "type Query { a(b: Int! @deprecated, c: Int! = 1 @deprecated): Int }\n"
+    expect(cli("generate", "-c", project(@dir, { "q.graphql" => "query Q { a(b: 1) }" }, old)))
+      .to match([1, "", include("Required arguments cannot be deprecated: Query.a.b")])
+  end
+
+  it "generates an operation that has the name of a fragment" do
+    operations = "query F($id: ID!) { user(id: $id) { ...F } }\nfragment F on User { id }\n"
+    config = project(@dir, { "f.graphql" => operations }, schema, "namespace" => "SameName")
+    expect(cli("generate", "-c", config)).to eq([0, "", ""])
+    require File.join(@dir, "gen/index")
+    expect(SameName::F::DOCUMENT.lines.map(&:chomp).grep(/\A\w/)).to eq(["query F($id: ID!) {", "fragment F on User {"])
+    expect(SameName::F::Data.from_h({ "user" => { "id" => "1" } }).user).to be_a(SameName::Fragments::F)
+  end
+
   it "writes an index.rb that loads an operation when it is first used, if the config asks for it" do
     operations = <<~GRAPHQL
       query getUser($id: ID!) { user(id: $id) { ...UserBits } }
@@ -530,12 +570,18 @@ RSpec.describe GraphqlRbs::Codegen do
     it "enforces the generator's own rules" do
       expect(error_for({ "a.graphql" => "{ user(id: 1) { id } }\n" }, schema))
         .to eq("ops/a.graphql:1:1: operation must be named")
+    end
 
-      operations = { "a.graphql" => "query A { user(id: 1) { at } }\n",
-                     "c.graphql" => "query F { user(id: 1) { ...F } }\nfragment F on User { id }\n" }
-      expect(error_for(operations, schema).lines.map(&:chomp)).to eq(
-        ["ops/c.graphql:1:1: operation F has the same name as a fragment",
-         "ops/a.graphql:1:25: custom scalar DateTime has no coder; add it under scalars: in the config"]
+    it "names every scalar without a coder once" do
+      types = "scalar Time\nscalar Url\nscalar Json\ninput By { at: Time, till: Time }\n" \
+              "type Query { at(by: By): Time urls: [Url] json: Json }\n"
+      operations = { "a.graphql" => "query A($by: By) { at(by: $by) json }\n",
+                     "b.graphql" => "query B { urls u: urls at }\n" }
+      advice = "has no coder; add it under scalars: in the config"
+      expect(error_for(operations, types).lines.map(&:chomp)).to eq(
+        ["ops/a.graphql:1:9: custom scalar Time #{advice} (used in 2 more places)",
+         "ops/a.graphql:1:32: custom scalar Json #{advice}",
+         "ops/b.graphql:1:11: custom scalar Url #{advice} (used in 1 more place)"]
       )
     end
 

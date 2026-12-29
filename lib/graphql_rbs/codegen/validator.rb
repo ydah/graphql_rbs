@@ -29,44 +29,44 @@ module GraphqlRbs
 
       def errors(document)
         operations = document.definitions.grep(GraphQL::Language::Nodes::OperationDefinition)
-        fragment_names = document.definitions.grep(GraphQL::Language::Nodes::FragmentDefinition).map(&:name)
-        operations.flat_map { |op| operation_errors(op, fragment_names) } +
-          document.definitions.flat_map { |definition| scalar_errors(definition) }.uniq
+        operations.reject(&:name).map { |op| at(op, "operation must be named") } +
+          document.definitions.flat_map { |definition| unknown_scalars(definition) }
+                  .group_by(&:last).map { |name, uses| unknown_scalar_error(name, uses.map(&:first)) }
       end
 
       private
 
-      def operation_errors(op, fragment_names)
-        [
-          ("operation must be named" unless op.name),
-          ("operation #{op.name} has the same name as a fragment" if fragment_names.include?(op.name))
-        ].compact.map { |message| at(op, message) }
+      def unknown_scalar_error(name, nodes)
+        others = nodes.uniq { |node| [node.filename, node.line, node.col] }.size - 1
+        more = " (used in #{others} more place#{"s" if others > 1})" if others.positive?
+        at(nodes.first, "custom scalar #{name} has no coder; add it under scalars: in the config#{more}")
       end
 
-      def scalar_errors(definition)
+      # Returns pairs of a node and the name of a scalar without a coder.
+      def unknown_scalars(definition)
         if definition.is_a?(GraphQL::Language::Nodes::FragmentDefinition)
-          return selection_scalar_errors(definition.selections, @schema.get_type(definition.type.name))
+          return selection_scalars(definition.selections, @schema.get_type(definition.type.name))
         end
 
         visited = {}
-        definition.variables.flat_map { |v| input_scalar_errors(v, v.type, visited) } +
-          selection_scalar_errors(definition.selections, @schema.root_type_for_operation(definition.operation_type))
+        definition.variables.flat_map { |v| input_scalars(v, v.type, visited) } +
+          selection_scalars(definition.selections, @schema.root_type_for_operation(definition.operation_type))
       end
 
-      def selection_scalar_errors(selections, parent)
+      def selection_scalars(selections, parent)
         selections.flat_map do |node|
           case node
           when GraphQL::Language::Nodes::Field
             type = @schema.get_field(parent, node.name).type.unwrap
-            unknown_scalar(node, type) + (type.kind.composite? ? selection_scalar_errors(node.selections, type) : [])
+            unknown_scalar(node, type) + (type.kind.composite? ? selection_scalars(node.selections, type) : [])
           when GraphQL::Language::Nodes::InlineFragment
-            selection_scalar_errors(node.selections, node.type ? @schema.get_type(node.type.name) : parent)
+            selection_scalars(node.selections, node.type ? @schema.get_type(node.type.name) : parent)
           else []
           end
         end
       end
 
-      def input_scalar_errors(node, type_node, visited)
+      def input_scalars(node, type_node, visited)
         type_node = type_node.of_type until type_node.is_a?(GraphQL::Language::Nodes::TypeName)
         walk_input(node, @schema.get_type(type_node.name), visited)
       end
@@ -83,7 +83,7 @@ module GraphqlRbs
         name = type.graphql_name
         return [] unless type.kind.scalar? && !BUILTIN_SCALARS.include?(name) && !@config.scalars.key?(name)
 
-        [at(node, "custom scalar #{name} has no coder; add it under scalars: in the config")]
+        [[node, name]]
       end
 
       def at(node, message)

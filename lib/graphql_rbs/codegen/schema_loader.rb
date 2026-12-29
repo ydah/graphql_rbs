@@ -97,7 +97,10 @@ module GraphqlRbs
       end
 
       def parse_sdl(path, text)
-        GraphQL::Schema.from_definition(text)
+        DefaultedDeprecations.build(GraphQL::Schema.method(:from_definition), text) do |reasons|
+          document = DefaultedDeprecations.take_from_sdl(GraphQL.parse(text), reasons)
+          GraphQL::Schema::BuildFromDefinition.from_document(GraphQL::Schema, document, default_resolve: nil)
+        end
       rescue GraphQL::Error
         raise
       rescue StandardError => e # graphql-ruby checks little and fails with any error
@@ -119,7 +122,9 @@ module GraphqlRbs
 
       # graphql-ruby leaves out @oneOf and the interfaces of an interface.
       def from_introspection(json)
-        schema = GraphQL::Schema.from_introspection(json)
+        schema = DefaultedDeprecations.build(GraphQL::Schema.method(:from_introspection), json) do |reasons|
+          GraphQL::Schema.from_introspection(DefaultedDeprecations.take_from_json(json, reasons))
+        end
         json["data"]["__schema"]["types"].each do |type|
           loaded = schema.get_type(type["name"])
           loaded.one_of if type["isOneOf"]

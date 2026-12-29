@@ -761,6 +761,17 @@ RSpec.describe GraphqlRbs::Codegen do
       TEXT
     end
 
+    it "gives the settings of a pattern to the custom scalars it matches, unless one has its own" do
+      text = "scalar UserID scalar PostID scalar Time type Query { a: UserID! b: PostID! c: Time! d: ID! }"
+      coder = ->(type) { { "coder" => "GraphqlRbs::Scalars::Passthrough", "type" => type } }
+      scalars = { "*ID" => coder["String"], "*" => coder["untyped"], "PostID" => coder["Integer"], "I*" => coder["A"] }
+      config = project(@dir, { "q.graphql" => "query Q { a b c d }" }, text, "scalars" => scalars)
+      expect(cli("generate", "-c", config))
+        .to eq([0, "", "warning: scalars.I* in the config matches no custom scalar of the schema\n"])
+      types = File.read(File.join(@dir, "sig/gen/q.rbs")).scan(/attr_reader ([a-d]): (\S+)/).to_h
+      expect(types).to eq("a" => "String", "b" => "Integer", "c" => "untyped", "d" => "String")
+    end
+
     it "rejects a config with a misspelled key or a value of the wrong kind" do
       coder = "GraphqlRbs::Scalars::ISO8601Date"
       out = { "ruby" => "gen", "rbs" => "sig" }

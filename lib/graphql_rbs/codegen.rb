@@ -36,10 +36,12 @@ module GraphqlRbs
     def self.generate(config, schema = SchemaLoader.load(config.schema_path))
       sources = DocumentLoader.load(config.root, config.documents)
       document = GraphQL::Language::Nodes::Document.new(definitions: sources.flat_map { |s| s.document.definitions })
+      unknown = unknown_scalars(schema, config)
+      config = config.with(scalars: scalars_by_name(schema, config.scalars))
       unused = Validator.validate!(schema, document, config)
       naming = Naming.new(config)
       program = IR.build(schema, document, Transformer.new(schema).call(document), config, naming)
-      warnings = unused + unknown_scalars(schema, config) + Deprecations.warnings(schema, document) + naming.warnings
+      warnings = unused + unknown + Deprecations.warnings(schema, document) + naming.warnings
       Output.new(files: emit(program, config), warnings: warnings)
     rescue GraphQL::Schema::DuplicateNamesError => e # which graphql-ruby finds only when it needs the definition
       raise Error, "#{config.schema}: #{e.duplicated_name} is defined twice"
@@ -50,8 +52,25 @@ module GraphqlRbs
     end
 
     def self.unknown_scalars(schema, config)
-      names = config.scalars.keys.reject { |name| schema.get_type(name)&.kind&.scalar? }
-      names.map { |name| "scalars.#{name} in the config is not a scalar of the schema" }
+      patterns, names = config.scalars.keys.partition { |name| name.include?("*") }
+      custom = custom_scalars(schema)
+      patterns.reject { |pattern| custom.any? { |name| File.fnmatch?(pattern, name) } }
+              .map { |pattern| "scalars.#{pattern} in the config matches no custom scalar of the schema" } +
+        names.reject { |name| schema.get_type(name)&.kind&.scalar? }
+             .map { |name| "scalars.#{name} in the config is not a scalar of the schema" }
+    end
+
+    # Gives each scalar that a pattern such as "*ID" matches the settings of the first such pattern.
+    def self.scalars_by_name(schema, scalars)
+      patterns = scalars.select { |name, _| name.include?("*") }
+      matched = custom_scalars(schema).to_h do |name|
+        [name, patterns.find { |pattern, _| File.fnmatch?(pattern, name) }&.last]
+      end
+      matched.compact.merge(scalars)
+    end
+
+    def self.custom_scalars(schema)
+      schema.types.each_value.select { |type| type.kind.scalar? }.map(&:graphql_name) - Validator::BUILTIN_SCALARS
     end
 
     def self.emit(program, config)

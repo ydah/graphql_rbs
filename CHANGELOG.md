@@ -2,6 +2,7 @@
 
 ### Added
 
+- A name under `scalars` can be a pattern, such as `"*ID"` for all the scalars `UserID`, `ProjectID` and so on
 - `GraphqlRbs.reconnect` runs a block that subscribes again when the connection is lost or the server restarts, after a growing wait
 - `StubClient#stub_events` takes exceptions among the events, and a block that answers every subscription, to test what happens when a connection is lost
 - `GraphqlRbs::HTTP` and `GraphqlRbs::Faraday` publish `request.graphql_rbs` through ActiveSupport::Notifications, with the names of the operations, the status and the number of errors

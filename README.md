@@ -50,7 +50,12 @@ scalars:
 
 A misspelled key is an error, so that no setting is silently left at its default.
 
-Every custom scalar that an operation uses needs a coder. The generator stops on a scalar without one instead of typing it as `untyped`.
+Every custom scalar that an operation uses needs a coder. The generator stops on a scalar without one instead of typing it as `untyped`. A quoted name with `*` stands for every custom scalar that it matches and that has no entry of its own:
+
+```yaml
+scalars:
+  "*ID": { coder: "GraphqlRbs::Scalars::Passthrough", type: "String" }   # UserID, ProjectID, ...
+```
 
 The runtime includes these coders. Each one loads the library it needs on first use.
 

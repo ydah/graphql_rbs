@@ -11,7 +11,7 @@ module GraphqlRbs
         errors = []
         sources = paths(root, patterns).filter_map do |path|
           text = File.read(File.expand_path(path, root), encoding: "UTF-8")
-          Source.new(path:, document: GraphQL.parse(text, filename: path))
+          Source.new(path:, document: Parser.parse(text, filename: path))
         rescue GraphQL::ParseError => e
           errors << "#{[path, e.line, e.col].compact.join(":")}: #{e.message}"
           nil

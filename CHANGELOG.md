@@ -97,6 +97,7 @@
 - `# steep:ignore` appears only where Steep needs it
 - `GraphqlRbs::HTTP.new` raises `ArgumentError` for a URL that is not HTTP or HTTPS, such as `localhost:3000/graphql`
 - `GraphqlRbs::HTTP` connects to IPv6 literal URLs such as `http://[::1]/graphql`
+- Errors and warnings name the right line with graphql-ruby 2.5.3 to 2.6.11 when a file has text that is not ASCII, such as a comment in Japanese
 - `graphql-rbs` reads its files as UTF-8 when the locale's encoding is not UTF-8
 
 ## [0.1.0] - 2026-12-20

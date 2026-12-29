@@ -98,13 +98,13 @@ module GraphqlRbs
 
       def parse_sdl(path, text)
         DefaultedDeprecations.build(GraphQL::Schema.method(:from_definition), text) do |reasons|
-          document = DefaultedDeprecations.take_from_sdl(GraphQL.parse(text), reasons)
+          document = DefaultedDeprecations.take_from_sdl(Parser.parse(text), reasons)
           GraphQL::Schema::BuildFromDefinition.from_document(GraphQL::Schema, document, default_resolve: nil)
         end
       rescue GraphQL::Error
         raise
       rescue StandardError => e # graphql-ruby checks little and fails with any error
-        mistakes = Mistakes.in(GraphQL.parse(text)).map { |line, col, message| "#{path}:#{line}:#{col}: #{message}" }
+        mistakes = Mistakes.in(Parser.parse(text)).map { |line, col, message| "#{path}:#{line}:#{col}: #{message}" }
         raise Error, mistakes.empty? ? "#{path}: invalid schema: #{e.message}" : mistakes.join("\n")
       end
 
